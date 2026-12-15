@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>M.I.N.E.R.S. - Front &amp; Back 4WS Servo-to-Rod Attachment (Exploded View)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #0b1120; color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden; user-select: none;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    #header {
+      position: absolute; top: 14px; left: 14px; z-index: 100;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px);
+      padding: 13px 18px; border-radius: 10px; border: 1px solid #334155; max-width: 420px;
+    }
+    h2 { margin: 0 0 6px 0; font-size: 16px; color: #38bdf8; }
+    p { margin: 3px 0; font-size: 12px; color: #94a3b8; line-height: 1.4; }
+    #mode-bar { display: flex; gap: 8px; margin-top: 10px; }
+    .mode-btn {
+      flex: 1; padding: 8px 10px; border-radius: 7px; font-size: 12px; font-weight: 700;
+      cursor: pointer; border: 1px solid #475569; background: #1e293b; color: #cbd5e1;
+      transition: all 0.15s;
+    }
+    .mode-btn.active {
+      background: #0284c7; color: #ffffff; border-color: #38bdf8;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+    }
+    #legend {
+      position: absolute; top: 14px; right: 14px; z-index: 100;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px);
+      padding: 13px 16px; border-radius: 10px; border: 1px solid #334155; width: 325px;
+    }
+    .panel-title {
+      font-size: 11px; font-weight: 700; color: #cbd5e1; text-transform: uppercase;
+      letter-spacing: 0.8px; border-bottom: 1px solid #334155; padding-bottom: 6px; margin-bottom: 8px;
+    }
+    .item { font-size: 11.5px; margin-bottom: 5px; color: #cbd5e1; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    #controls {
+      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 100;
+      background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(8px);
+      padding: 11px 20px; border-radius: 12px; border: 1px solid #38bdf8;
+      display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+      flex-wrap: wrap; justify-content: center;
+    }
+    .btn {
+      background: #0284c7; color: white; border: none; padding: 7px 13px;
+      border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: #0369a1; }
+    .btn-outline { background: transparent; border: 1px solid #475569; color: #cbd5e1; }
+    .btn-outline:hover { background: #1e293b; }
+    input[type=range] { width: 200px; accent-color: #fde047; cursor: pointer; }
+    #pct-disp { font-family: monospace; font-size: 13px; color: #fde047; width: 42px; font-weight: 700; }
+    #hint {
+      position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%);
+      font-size: 11px; color: #64748b; pointer-events: none; z-index: 90;
+    }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <h2>Front &amp; Back 4WS Servo-to-Rod Attachment</h2>
+    <p>A <b>Bolt-On Saddle Bracket</b> clamps onto the sloped <b>20×20mm steel rod</b> with <b>2× M5 bolts + anti-crush sleeves</b> (zero welding). A bottom <b>KFL08 bearing</b> carries the wheel weight so the <b>MG996R servo</b> only steers via its 25T horn.</p>
+    <div id="mode-bar">
+      <button id="btn-mode-corner" class="mode-btn active" onclick="setMode('corner')">1. Servo Saddle Bracket (Exploded)</button>
+      <button id="btn-mode-rover" class="mode-btn" onclick="setMode('rover')">2. All 4 Corners on Rover</button>
+    </div>
+  </div>
+
+  <div id="legend">
+    <div class="panel-title">Zero-Weld 4WS Servo Mount Key</div>
+    <div class="item"><span class="dot" style="background:#94a3b8; border-radius:2px;"></span><b>Sloped 20×20mm Steel Rod</b> (-7.5° Front / -12.8° Rear)</div>
+    <div class="item"><span class="dot" style="background:#f97316; border-radius:2px;"></span><b>Internal Anti-Crush Sleeves</b> (inside rod end)</div>
+    <div class="item"><span class="dot" style="background:#38bdf8; border-radius:2px;"></span><b>Bolt-On Saddle Servo Bracket</b> (levels kingpin 90°)</div>
+    <div class="item"><span class="dot" style="background:#4ade80;"></span><b>2× M5 Clamp Bolts + 4× M3 Servo Screws</b></div>
+    <div class="item"><span class="dot" style="background:#22c55e;"></span><b>MG996R Steering Servo + 25T Aluminum Horn</b></div>
+    <div class="item"><span class="dot" style="background:#eab308;"></span><b>Bottom KFL08 Bearing</b> (carries vertical load)</div>
+    <div class="item"><span class="dot" style="background:#fb923c;"></span><b>L-Knuckle + Bulkhead Plate + Motor + Wheel</b></div>
+  </div>
+
+  <div id="hint">Left-drag: Rotate 3D | Right-drag (or Shift+drag): Pan | Scroll: Zoom</div>
+
+  <div id="controls">
+    <button class="btn" onclick="setTarget(0)">Assemble (0%)</button>
+    <input type="range" id="explodeSlider" min="0" max="100" value="60" step="1">
+    <span id="pct-disp">60%</span>
+    <button class="btn" onclick="setTarget(100)">Explode (100%)</button>
+    <button class="btn btn-outline" onclick="toggleLabels()">Toggle Labels</button>
+    <button class="btn btn-outline" onclick="resetView()">Reset View</button>
+  </div>
+
+  <canvas id="scene"></canvas>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+    function resize() {
+      DPR = window.devicePixelRatio || 1;
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * DPR; canvas.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    let activeMode = 'corner';
+    const cam = { yaw: 0.65, pitch: 0.30, dist: 460, target: [0, -35, -10] };
+    function resetView() {
+      if (activeMode === 'corner') {
+        cam.yaw = 0.65; cam.pitch = 0.30; cam.dist = 460; cam.target = [0, -35, -10];
+      } else {
+        cam.yaw = 0.72; cam.pitch = 0.32; cam.dist = 1080; cam.target = [0, 0, 0];
+      }
+    }
+
+    let dragMode = null, lastX = 0, lastY = 0;
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('mousedown', e => {
+      dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { dragMode = null; });
+    window.addEventListener('mousemove', e => {
+      if (!dragMode) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      if (dragMode === 'orbit') {
+        cam.yaw -= dx * 0.008;
+        cam.pitch = Math.max(-1.45, Math.min(1.45, cam.pitch + dy * 0.008));
+      } else {
+        const scale = cam.dist * 0.0014;
+        const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+        cam.target[0] -= (cy * dx) * scale;
+        cam.target[2] += (sy * dx) * scale;
+        cam.target[1] += dy * scale;
+      }
+    });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      cam.dist = Math.max(150, Math.min(2600, cam.dist * (1 + e.deltaY * 0.001)));
+    }, { passive: false });
+
+    const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; };
+
+    const light1 = norm([0.5, 0.85, 0.65]);
+    const light2 = norm([-0.6, -0.3, -0.5]);
+    function shadeColor(rgb, n, alpha = 1) {
+      const d1 = Math.max(0, dot(n, light1));
+      const d2 = Math.max(0, dot(n, light2));
+      const f = Math.min(1.18, 0.34 + 0.68 * d1 + 0.22 * d2);
+      const r = Math.min(255, Math.round(rgb[0] * f));
+      const g = Math.min(255, Math.round(rgb[1] * f));
+      const b = Math.min(255, Math.round(rgb[2] * f));
+      return alpha < 1 ? `rgba(${r},${g},${b},${alpha})` : `rgb(${r},${g},${b})`;
+    }
+
+    function makeBox(cx, cy, cz, sx, sy, sz, color, alpha = 1, stroke = 'rgba(15,23,42,0.40)') {
+      const hx = sx/2, hy = sy/2, hz = sz/2;
+      const v = [
+        [cx-hx, cy-hy, cz-hz], [cx+hx, cy-hy, cz-hz], [cx+hx, cy+hy, cz-hz], [cx-hx, cy+hy, cz-hz],
+        [cx-hx, cy-hy, cz+hz], [cx+hx, cy-hy, cz+hz], [cx+hx, cy+hy, cz+hz], [cx-hx, cy+hy, cz+hz]
+      ];
+      const idx = [[0,3,2,1], [4,5,6,7], [0,1,5,4], [2,3,7,6], [0,4,7,3], [1,2,6,5]];
+      return idx.map(q => ({ verts: q.map(i => v[i]), color, alpha, stroke }));
+    }
+
+    function makeBeam(p1, p2, w, color, alpha = 1, stroke = 'rgba(15,23,42,0.45)') {
+      const dir = sub(p2, p1);
+      const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+      const u = [dir[0]/len, dir[1]/len, dir[2]/len];
+      const up = Math.abs(u[1]) < 0.9 ? [0,1,0] : [1,0,0];
+      const side = norm(cross(u, up));
+      const perp = norm(cross(side, u));
+      const hw = w / 2;
+      const ring = p => [
+        [p[0]-side[0]*hw-perp[0]*hw, p[1]-side[1]*hw-perp[1]*hw, p[2]-side[2]*hw-perp[2]*hw],
+        [p[0]+side[0]*hw-perp[0]*hw, p[1]+side[1]*hw-perp[1]*hw, p[2]+side[2]*hw-perp[2]*hw],
+        [p[0]+side[0]*hw+perp[0]*hw, p[1]+side[1]*hw+perp[1]*hw, p[2]+side[2]*hw+perp[2]*hw],
+        [p[0]-side[0]*hw+perp[0]*hw, p[1]-side[1]*hw+perp[1]*hw, p[2]-side[2]*hw+perp[2]*hw]
+      ];
+      const r1 = ring(p1), r2 = ring(p2);
+      const faces = [];
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        faces.push({ verts: [r1[i], r1[j], r2[j], r2[i]], color, alpha, stroke });
+      }
+      faces.push({ verts: [r1[3], r1[2], r1[1], r1[0]], color, alpha, stroke });
+      faces.push({ verts: r2, color, alpha, stroke });
+      return faces;
+    }
+
+    function makeCylinder(cx, cy, cz, r, len, segs, axis, color, alpha = 1, stroke = 'rgba(15,23,42,0.35)') {
+      const faces = [], h = len / 2, ringA = [], ringB = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const c = Math.cos(a) * r, s = Math.sin(a) * r;
+        if (axis === 'y') { ringA.push([cx+c, cy-h, cz+s]); ringB.push([cx+c, cy+h, cz+s]); }
+        else if (axis === 'x') { ringA.push([cx-h, cy+c, cz+s]); ringB.push([cx+h, cy+c, cz+s]); }
+        else { ringA.push([cx+c, cy+s, cz-h]); ringB.push([cx+c, cy+s, cz+h]); }
+      }
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % segs;
+        faces.push({ verts: [ringA[i], ringA[j], ringB[j], ringB[i]], color, alpha, stroke });
+      }
+      faces.push({ verts: [...ringA].reverse(), color, alpha, stroke });
+      faces.push({ verts: [...ringB], color, alpha, stroke });
+      return faces;
+    }
+
+    // =========================================================================
+    // MODEL 1: CLOSE-UP OF BOLT-ON SERVO SADDLE BRACKET ON SLOPED STEEL ROD
+    // =========================================================================
+    const cornerParts = [];
+    function addCorner(base, offset, label, labelColor, buildFaces) {
+      cornerParts.push({ base, offset, label, labelColor, faces: buildFaces() });
+    }
+
+    // 1. Sloped 20x20mm Rocker/Bogie Steel Rod End (-8 deg slope approaching x=0)
+    addCorner([0, 26, 0], [0, 0, 0], '1. Sloped 20x20 Steel Rod', '#cbd5e1', () => [
+      ...makeBeam([-155, 22, 0], [-14, 0, 0], 20, [148, 163, 184], 0.92)
+    ]);
+
+    // 2. Internal Anti-Crush Sleeves inside Steel Rod (for 2x M5 horizontal clamp bolts)
+    addCorner([0, 26, 0], [0, 38, 0], '2. Internal Anti-Crush Sleeves', '#fb923c', () => [
+      ...makeCylinder(-36, 3, 0, 4.2, 16, 10, 'z', [249, 115, 22]),
+      ...makeCylinder(-68, 8, 0, 4.2, 16, 10, 'z', [249, 115, 22])
+    ]);
+
+    // 3. Bolt-On Saddle / C-Channel Servo Bracket (levels servo 90 deg; pocket shifted -10mm for offset MG996R shaft!)
+    addCorner([0, 26, 0], [65, 0, 0], '3. Bolt-On Servo Saddle Bracket', '#38bdf8', () => [
+      // Side clamp cheeks wrapping the 20x20 rod
+      ...makeBox(-45, 4, -12.5, 68, 28, 3.5, [37, 99, 235], 0.92),
+      ...makeBox(-45, 4,  12.5, 68, 28, 3.5, [59, 130, 246], 0.92),
+      // Top servo deck (horizontal!) + front/back servo walls (shifted -10mm so offset spline aligns with kingpin X=12)
+      ...makeBox(-16, 20, 0, 108, 4, 28, [59, 130, 246], 0.95),
+      ...makeBox(2, 34, -12.5, 52, 24, 3.5, [37, 99, 235], 0.92),
+      ...makeBox(2, 34,  12.5, 52, 24, 3.5, [59, 130, 246], 0.92),
+      // Bottom kingpin shelf for KFL08 bearing
+      ...makeBox(12, -10, 0, 54, 4, 28, [37, 99, 235], 0.95)
+    ]);
+
+    // 4. 2x M5 Clamp Bolts + Nyloc Nuts (clamping Saddle Bracket onto Steel Rod)
+    addCorner([0, 26, -24], [65, 0, -65], '4. 2x M5 Clamp Bolts', '#4ade80', () => [
+      ...makeCylinder(-36, 3, 0, 2.5, 34, 8, 'z', [74, 222, 128]),
+      ...makeCylinder(-68, 8, 0, 2.5, 34, 8, 'z', [74, 222, 128])
+    ]);
+    addCorner([0, 26, 22], [65, 0, 65], '2x M5 Nyloc Nuts', '#4ade80', () => [
+      ...makeCylinder(-36, 3, 0, 4.5, 5, 6, 'z', [74, 222, 128]),
+      ...makeCylinder(-68, 8, 0, 4.5, 5, 6, 'z', [74, 222, 128])
+    ]);
+
+    // 5. MG996R Steering Servo (40.7x19.7x42.9mm, spline offset +10mm from center -> body at X=2 so spline hits kingpin X=12!)
+    addCorner([2, 68, 0], [65, 95, 0], '5. MG996R Servo (Offset Shaft)', '#4ade80', () => [
+      ...makeBox(0, 0, 0, 40.7, 42.9, 19.7, [22, 163, 74]),
+      ...makeBox(0, -10, 0, 54, 3.5, 19.7, [22, 163, 74]),
+      ...makeCylinder(10, -24, 0, 3.2, 7, 12, 'y', [226, 232, 240]), // 25T offset output spline!
+      ...makeCylinder(-24, -18, -5, 1.8, 12, 8, 'y', [226, 232, 240]),
+      ...makeCylinder(-24, -18,  5, 1.8, 12, 8, 'y', [226, 232, 240]),
+      ...makeCylinder( 24, -18, -5, 1.8, 12, 8, 'y', [226, 232, 240]),
+      ...makeCylinder( 24, -18,  5, 1.8, 12, 8, 'y', [226, 232, 240])
+    ]);
+
+    // 6. 25T Aluminum Clamping Horn (couples MG996R to Kingpin Shaft)
+    addCorner([12, 34, 0], [65, 42, 0], '6. 25T Aluminum Servo Horn', '#e2e8f0', () => [
+      ...makeCylinder(0, 0, 0, 9, 8, 16, 'y', [226, 232, 240])
+    ]);
+
+    // 7. Bottom KFL08 Flange Bearing (bolted under Saddle Bracket — carries vertical load!)
+    addCorner([12, 4, 0], [65, -35, 0], '7. Bottom KFL08 Bearing (Load-Bearing)', '#fde047', () => [
+      ...makeBox(0, 0, 0, 48, 8, 26, [148, 163, 184]),
+      ...makeCylinder(0, -2, 0, 12, 10, 16, 'y', [234, 179, 8]),
+      ...makeCylinder(-18, 2, 0, 2.5, 14, 8, 'y', [74, 222, 128]),
+      ...makeCylinder( 18, 2, 0, 2.5, 14, 8, 'y', [74, 222, 128])
+    ]);
+
+    // 8. Vertical M8 Kingpin Shaft + L-Knuckle + Bulkhead Plate + Motor + Wheel
+    addCorner([12, -32, 0], [65, -82, 0], '8. M8 Kingpin + L-Knuckle', '#60a5fa', () => [
+      ...makeCylinder(0, 24, 0, 4, 52, 12, 'y', [226, 232, 240]),
+      ...makeBox(0, 0, -24, 26, 12, 58, [37, 99, 235]),
+      ...makeBox(0, -34, -46, 26, 68, 14, [29, 78, 216])
+    ]);
+    addCorner([12, -96, -34], [65, -110, -15], '9. Bulkhead Plate + 12V Motor', '#94a3b8', () => [
+      ...makeBox(0, 0, 0, 48, 54, 4, [59, 130, 246]),
+      ...makeCylinder(0, 0, -28, 17, 52, 16, 'z', [71, 85, 105]),
+      ...makeCylinder(0, 0, 6, 10, 7, 6, 'z', [226, 232, 240]),
+      ...makeCylinder(0, 0, 22, 3, 28, 12, 'z', [241, 245, 249])
+    ]);
+    addCorner([12, -96, 26], [65, -110, 115], '10. 150mm Wheel', '#fb923c', () => [
+      ...makeCylinder(0, 0, 0, 75, 95, 22, 'z', [51, 65, 85], 0.55),
+      ...makeCylinder(0, 0, 0, 36, 97, 14, 'z', [100, 116, 139], 0.78)
+    ]);
+
+    // =========================================================================
+    // MODEL 2: ALL 4 SERVO SADDLE BRACKETS INSTALLED ON FULL ROCKER-BOGIE ROVER
+    // =========================================================================
+    const roverParts = [];
+    function addRover(base, offset, label, labelColor, buildFaces) {
+      roverParts.push({ base, offset, label, labelColor, faces: buildFaces() });
+    }
+
+    addRover([0, 25, 0], [0, 0, 0], 'Steel Body Frame', '#94a3b8', () => {
+      const f = [];
+      for (const y of [-40, 40]) {
+        f.push(...makeBox(0, y, -125, 440, 20, 20, [100, 116, 139], 0.45));
+        f.push(...makeBox(0, y,  125, 440, 20, 20, [100, 116, 139], 0.45));
+        f.push(...makeBox(-220, y, 0, 20, 20, 250, [100, 116, 139], 0.45));
+        f.push(...makeBox( 220, y, 0, 20, 20, 250, [100, 116, 139], 0.45));
+      }
+      for (const x of [-220, 220]) for (const z of [-125, 125]) {
+        f.push(...makeBox(x, 0, z, 20, 80, 20, [100, 116, 139], 0.45));
+      }
+      return f;
+    });
+
+    addRover([0, 96, 0], [0, 80, 0], 'Diff Crossbar', '#fbbf24', () => [
+      ...makeBox(0, 12, 0, 20, 20, 320, [217, 119, 6])
+    ]);
+
+    for (const side of [-1, 1]) {
+      const sName = side < 0 ? 'L' : 'R';
+      const zR = side * 165, zB = side * 202;
+
+      addRover([0, 0, zR], [0, 0, side * 50], `${sName} Rocker`, '#cbd5e1', () => [
+        ...makeBeam([71, 25, 0], [282, -3, 0], 20, [148, 163, 184]),
+        ...makeBeam([71, 25, 0], [-110, -37, 0], 20, [148, 163, 184]),
+        ...makeBeam([71, 25, 0], [71, 125, 0], 20, [148, 163, 184])
+      ]);
+      addRover([0, 0, zB], [0, -15, side * 100], `${sName} Bogie`, '#cbd5e1', () => [
+        ...makeBeam([-110, -37, 0], [-4, -133, 0], 20, [148, 163, 184]),
+        ...makeBeam([-110, -37, 0], [-259, -3, 0], 20, [148, 163, 184])
+      ]);
+
+      // 4WS Corner Servo Saddle Brackets (FL, FR, RL, RR)
+      const corners = [
+        { tag: `${sName}F`, x: 282, y: -3, dir: 1, z: zR, zExp: side * 50 },
+        { tag: `${sName}R`, x: -259, y: -3, dir: -1, z: zB, zExp: side * 100 }
+      ];
+      for (const c of corners) {
+        // Bolt-On Saddle Bracket on rod tip
+        addRover([c.x, c.y, c.z], [c.dir * 45, 0, c.zExp], `${c.tag} Saddle Bracket`, '#38bdf8', () => [
+          ...makeBox(-c.dir * 12, 4, 0, 62, 28, 28, [37, 99, 235], 0.90),
+          ...makeBox(0, 20, 0, 52, 28, 28, [59, 130, 246], 0.90)
+        ]);
+        // MG996R Servo
+        addRover([c.x, c.y + 34, c.z], [c.dir * 45, 70, c.zExp], `${c.tag} MG996R`, '#4ade80', () => [
+          ...makeBox(0, 0, 0, 40, 42, 20, [22, 163, 74])
+        ]);
+        // Bottom KFL08 + L-Knuckle + Wheel
+        addRover([c.x, c.y - 24, c.z], [c.dir * 45, -45, c.zExp], '', '#fde047', () => [
+          ...makeBox(0, 0, 0, 46, 8, 24, [234, 179, 8]),
+          ...makeBox(0, -34, -side * 12, 24, 58, 14, [37, 99, 235])
+        ]);
+        addRover([c.x, c.y - 88, c.z + side * 62], [c.dir * 45, -45, c.zExp + side * 95], `${c.tag} Wheel`, '#fb923c', () => [
+          ...makeCylinder(0, 0, 0, 75, 90, 20, 'z', [51, 65, 85], 0.55)
+        ]);
+      }
+
+      // Mid Fixed Wheel
+      addRover([-4, -145, zB + side * 62], [0, -15, side * 195], `${sName}M Wheel`, '#fb923c', () => [
+        ...makeCylinder(0, 0, 0, 75, 90, 20, 'z', [51, 65, 85], 0.55)
+      ]);
+    }
+
+    let targetT = 0.60, currentT = 0.60, showLabels = true;
+    const slider = document.getElementById('explodeSlider');
+    const pctDisp = document.getElementById('pct-disp');
+    slider.addEventListener('input', e => { targetT = parseFloat(e.target.value) / 100; });
+    function setTarget(val) { targetT = val / 100; slider.value = val; }
+    function toggleLabels() { showLabels = !showLabels; }
+    function setMode(mode) {
+      activeMode = mode;
+      document.getElementById('btn-mode-corner').classList.toggle('active', mode === 'corner');
+      document.getElementById('btn-mode-rover').classList.toggle('active', mode === 'rover');
+      showLabels = (mode === 'corner');
+      resetView();
+    }
+
+    function project(p) {
+      const x = p[0] - cam.target[0], y = p[1] - cam.target[1], z = p[2] - cam.target[2];
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+      const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+      const cz = cam.dist - z2;
+      if (cz < 15) return null;
+      const fov = Math.min(W, H) * 0.95;
+      return { sx: W / 2 + (x1 * fov) / cz, sy: H / 2 - (y2 * fov) / cz, z: cz };
+    }
+
+    function drawLine3D(p1, p2, color, width = 1.4, dashed = false) {
+      const a = project(p1), b = project(p2);
+      if (!a || !b) return;
+      ctx.save();
+      ctx.strokeStyle = color; ctx.lineWidth = width;
+      if (dashed) ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      currentT += (targetT - currentT) * Math.min(1, dt * 8);
+      pctDisp.textContent = `${Math.round(currentT * 100)}%`;
+
+      ctx.fillStyle = '#0b1120';
+      ctx.fillRect(0, 0, W, H);
+
+      const gy = activeMode === 'corner' ? -205 : -250;
+      const gs = activeMode === 'corner' ? 250 : 500;
+      const step = activeMode === 'corner' ? 50 : 100;
+      for (let g = -gs; g <= gs; g += step) {
+        drawLine3D([g, gy, -gs], [g, gy, gs], g === 0 ? 'rgba(56,189,248,0.25)' : 'rgba(30,41,59,0.65)', 1);
+        drawLine3D([-gs, gy, g], [gs, gy, g], g === 0 ? 'rgba(56,189,248,0.25)' : 'rgba(30,41,59,0.65)', 1);
+      }
+
+      const activeList = activeMode === 'corner' ? cornerParts : roverParts;
+      const drawList = [], labelAnchors = [];
+
+      for (const part of activeList) {
+        const px = part.base[0] + part.offset[0] * currentT;
+        const py = part.base[1] + part.offset[1] * currentT;
+        const pz = part.base[2] + part.offset[2] * currentT;
+        if (showLabels && part.label) {
+          const lp = project([px, py, pz]);
+          if (lp) labelAnchors.push({ text: part.label, color: part.labelColor, sx: lp.sx, sy: lp.sy });
+        }
+        for (const f of part.faces) {
+          const wVerts = f.verts.map(v => [v[0] + px, v[1] + py, v[2] + pz]);
+          const pVerts = [];
+          let valid = true, zSum = 0;
+          for (const wv of wVerts) {
+            const pv = project(wv);
+            if (!pv) { valid = false; break; }
+            pVerts.push(pv); zSum += pv.z;
+          }
+          if (!valid) continue;
+          const n = norm(cross(sub(wVerts[1], wVerts[0]), sub(wVerts[2], wVerts[0])));
+          drawList.push({ pVerts, zAvg: zSum / wVerts.length, fill: shadeColor(f.color, n, f.alpha), stroke: f.stroke });
+        }
+      }
+
+      drawList.sort((a, b) => b.zAvg - a.zAvg);
+      for (const poly of drawList) {
+        ctx.beginPath();
+        ctx.moveTo(poly.pVerts[0].sx, poly.pVerts[0].sy);
+        for (let i = 1; i < poly.pVerts.length; i++) ctx.lineTo(poly.pVerts[i].sx, poly.pVerts[i].sy);
+        ctx.closePath();
+        ctx.fillStyle = poly.fill; ctx.fill();
+        if (poly.stroke) { ctx.strokeStyle = poly.stroke; ctx.lineWidth = 0.7; ctx.stroke(); }
+      }
+
+      if (activeMode === 'corner') {
+        const kx = 12 + 65 * currentT;
+        // Vertical kingpin steering axis
+        drawLine3D([kx, 175, 0], [kx, -145, 0], '#fde047', 1.7, true);
+        // Horizontal M5 clamp bolt axes through sloped steel rod
+        drawLine3D([-36 + 65 * currentT, 29, -95], [-36 + 65 * currentT, 29, 95], '#fde047', 1.2, true);
+        drawLine3D([-68 + 65 * currentT, 34, -95], [-68 + 65 * currentT, 34, 95], '#fde047', 1.2, true);
+        // Wheel drive axis
+        const wy = -96 - 110 * currentT;
+        drawLine3D([kx, wy, -95], [kx, wy, 175], '#fde047', 1.5, true);
+      }
+
+      if (showLabels) {
+        ctx.font = '10.5px monospace';
+        ctx.textBaseline = 'middle';
+        for (const lbl of labelAnchors) {
+          const tw = ctx.measureText(lbl.text).width;
+          const bx = lbl.sx - (tw + 8) / 2, by = lbl.sy - 9;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+          ctx.strokeStyle = lbl.color; ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(bx, by, tw + 8, 18, 4) : ctx.rect(bx, by, tw + 8, 18);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillText(lbl.text, bx + 4, lbl.sy);
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

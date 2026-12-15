@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>M.I.N.E.R.S. - Interactive Exploded Assembly Dashboard (Servo + Motor + Wheel)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #0b1120; color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden; user-select: none;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    #header {
+      position: absolute; top: 16px; left: 16px; z-index: 100;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px);
+      padding: 14px 20px; border-radius: 10px; border: 1px solid #334155; max-width: 390px;
+    }
+    h2 { margin: 0 0 6px 0; font-size: 17px; color: #38bdf8; }
+    p { margin: 3px 0; font-size: 12px; color: #94a3b8; line-height: 1.4; }
+    #steps-panel {
+      position: absolute; top: 16px; right: 16px; z-index: 100;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px);
+      padding: 14px 18px; border-radius: 10px; border: 1px solid #334155; width: 305px;
+    }
+    .panel-title {
+      font-size: 11px; font-weight: 700; color: #cbd5e1; text-transform: uppercase;
+      letter-spacing: 0.8px; border-bottom: 1px solid #334155; padding-bottom: 6px; margin-bottom: 8px;
+    }
+    .step-item { font-size: 12px; margin-bottom: 6px; color: #cbd5e1; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    #controls {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 100;
+      background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(8px);
+      padding: 12px 22px; border-radius: 12px; border: 1px solid #38bdf8;
+      display: flex; align-items: center; gap: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+      flex-wrap: wrap; justify-content: center;
+    }
+    .btn {
+      background: #0284c7; color: white; border: none; padding: 8px 14px;
+      border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: #0369a1; }
+    .btn-outline { background: transparent; border: 1px solid #475569; color: #cbd5e1; }
+    .btn-outline:hover { background: #1e293b; }
+    input[type=range] { width: 210px; accent-color: #fde047; cursor: pointer; }
+    #pct-disp { font-family: monospace; font-size: 13px; color: #fde047; width: 45px; font-weight: 700; }
+    #hint {
+      position: absolute; bottom: 78px; left: 50%; transform: translateX(-50%);
+      font-size: 11px; color: #64748b; pointer-events: none; z-index: 90;
+    }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <h2>Rocker-Bogie Corner Assembly (Exploded View)</h2>
+    <p>Slide <b>RIGHT</b> to disassemble &amp; see how every bolt, servo, bearing, bulkhead-nut motor plate, and wheel attaches. Slide <b>LEFT</b> to lock together.</p>
+    <p style="color:#fde047;">Yellow dashed lines show exact assembly insertion axes.</p>
+  </div>
+
+  <div id="steps-panel">
+    <div class="panel-title">Assembly Stack &amp; Color Key</div>
+    <div class="step-item"><span class="dot" style="background:#94a3b8; border-radius:2px;"></span><b>1. Rocker Steel Rod (20×20mm)</b> + Welded Servo Slot</div>
+    <div class="step-item"><span class="dot" style="background:#22c55e;"></span><b>2. MG996R Servo</b> drops into top slot</div>
+    <div class="step-item"><span class="dot" style="background:#eab308;"></span><b>3. 608ZZ Bearing + M8 Kingpin</b> links L-Knuckle</div>
+    <div class="step-item"><span class="dot" style="background:#3b82f6; border-radius:2px;"></span><b>4. Flat Bulkhead-Nut Plate</b> bolts to L-Knuckle (2× M4)</div>
+    <div class="step-item"><span class="dot" style="background:#475569;"></span><b>5. REES52 12V Motor</b> inserts from behind + Hex Nut tightens on wheel side</div>
+    <div class="step-item"><span class="dot" style="background:#f59e0b;"></span><b>6. 6mm Hub Coupler + 150mm Wheel</b> mounts on shaft</div>
+  </div>
+
+  <div id="hint">Left-drag: Rotate 3D | Right-drag (or Shift+drag): Pan | Scroll: Zoom</div>
+
+  <div id="controls">
+    <button class="btn" onclick="setTarget(0)">Assemble (0%)</button>
+    <input type="range" id="explodeSlider" min="0" max="100" value="55" step="1">
+    <span id="pct-disp">55%</span>
+    <button class="btn" onclick="setTarget(100)">Explode (100%)</button>
+    <button class="btn btn-outline" onclick="toggleLabels()">Toggle Labels</button>
+    <button class="btn btn-outline" onclick="resetView()">Reset View</button>
+  </div>
+
+  <canvas id="scene"></canvas>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+
+    let W = 0, H = 0, DPR = 1;
+    function resize() {
+      DPR = window.devicePixelRatio || 1;
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = W * DPR;
+      canvas.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Camera state (orbit around target in mm)
+    const cam = {
+      yaw: 0.72,
+      pitch: 0.36,
+      dist: 480,
+      target: [0, -55, -20]
+    };
+    function resetView() {
+      cam.yaw = 0.72;
+      cam.pitch = 0.36;
+      cam.dist = 480;
+      cam.target = [0, -55, -20];
+    }
+
+    // Mouse orbit / pan / zoom
+    let dragMode = null, lastX = 0, lastY = 0;
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('mousedown', e => {
+      dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { dragMode = null; });
+    window.addEventListener('mousemove', e => {
+      if (!dragMode) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      if (dragMode === 'orbit') {
+        cam.yaw -= dx * 0.008;
+        cam.pitch = Math.max(-1.45, Math.min(1.45, cam.pitch + dy * 0.008));
+      } else {
+        const scale = cam.dist * 0.0014;
+        const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+        cam.target[0] -= (cy * dx) * scale;
+        cam.target[2] += (sy * dx) * scale;
+        cam.target[1] += dy * scale;
+      }
+    });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      cam.dist = Math.max(160, Math.min(1200, cam.dist * (1 + e.deltaY * 0.001)));
+    }, { passive: false });
+
+    // Vector helpers
+    const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    const norm = v => {
+      const l = Math.hypot(v[0], v[1], v[2]) || 1;
+      return [v[0]/l, v[1]/l, v[2]/l];
+    };
+
+    // Lighting
+    const light1 = norm([0.5, 0.85, 0.65]);
+    const light2 = norm([-0.6, -0.3, -0.5]);
+
+    function shadeColor(rgb, n, alpha = 1) {
+      const d1 = Math.max(0, dot(n, light1));
+      const d2 = Math.max(0, dot(n, light2));
+      const f = Math.min(1.18, 0.34 + 0.68 * d1 + 0.22 * d2);
+      const r = Math.min(255, Math.round(rgb[0] * f));
+      const g = Math.min(255, Math.round(rgb[1] * f));
+      const b = Math.min(255, Math.round(rgb[2] * f));
+      return alpha < 1 ? `rgba(${r},${g},${b},${alpha})` : `rgb(${r},${g},${b})`;
+    }
+
+    // Mesh builders (return list of faces: { verts: [[x,y,z],...], color:[r,g,b], alpha, stroke })
+    function makeBox(cx, cy, cz, sx, sy, sz, color, alpha = 1, stroke = 'rgba(15,23,42,0.45)') {
+      const hx = sx/2, hy = sy/2, hz = sz/2;
+      const v = [
+        [cx-hx, cy-hy, cz-hz], [cx+hx, cy-hy, cz-hz],
+        [cx+hx, cy+hy, cz-hz], [cx-hx, cy+hy, cz-hz],
+        [cx-hx, cy-hy, cz+hz], [cx+hx, cy-hy, cz+hz],
+        [cx+hx, cy+hy, cz+hz], [cx-hx, cy+hy, cz+hz]
+      ];
+      const idx = [
+        [0,3,2,1], [4,5,6,7], [0,1,5,4], [2,3,7,6], [0,4,7,3], [1,2,6,5]
+      ];
+      return idx.map(q => ({ verts: q.map(i => v[i]), color, alpha, stroke }));
+    }
+
+    // Cylinder along axis ('y' or 'z')
+    function makeCylinder(cx, cy, cz, r, len, segs, axis, color, alpha = 1, stroke = 'rgba(15,23,42,0.35)') {
+      const faces = [];
+      const h = len / 2;
+      const ringA = [], ringB = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const c = Math.cos(a) * r, s = Math.sin(a) * r;
+        if (axis === 'y') {
+          ringA.push([cx + c, cy - h, cz + s]);
+          ringB.push([cx + c, cy + h, cz + s]);
+        } else {
+          ringA.push([cx + c, cy + s, cz - h]);
+          ringB.push([cx + c, cy + s, cz + h]);
+        }
+      }
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % segs;
+        faces.push({ verts: [ringA[i], ringA[j], ringB[j], ringB[i]], color, alpha, stroke });
+      }
+      faces.push({ verts: [...ringA].reverse(), color, alpha, stroke });
+      faces.push({ verts: [...ringB], color, alpha, stroke });
+      return faces;
+    }
+
+    // Part definitions (all dimensions in mm)
+    const parts = [];
+    function addPart(base, offset, label, labelColor, buildFaces) {
+      parts.push({ base, offset, label, labelColor, faces: buildFaces() });
+    }
+
+    // 1. Rocker 20x20 Steel Rod + Welded Servo Slot
+    addPart([0, 32, 0], [0, 0, 0], '1. Rocker Rod + Servo Slot', '#cbd5e1', () => [
+      ...makeBox(-70, 0, 0, 140, 20, 20, [148, 163, 184]),
+      ...makeBox(0, 0, 0, 52, 46, 30, [37, 99, 235], 0.85)
+    ]);
+
+    // 2. MG996R Steering Servo (explodes UP +Y)
+    addPart([0, 36, 0], [0, 88, 0], '2. MG996R Servo', '#4ade80', () => [
+      ...makeBox(0, 0, 0, 40.7, 42.9, 19.7, [22, 163, 74]),
+      ...makeBox(0, 12, 0, 54, 3, 19.7, [22, 163, 74]),
+      ...makeCylinder(0, -24, 0, 8, 8, 14, 'y', [226, 232, 240])
+    ]);
+
+    // 3. 608ZZ Kingpin Bearing (explodes DOWN -Y)
+    addPart([0, 4, 0], [0, -30, 0], '3. 608ZZ Bearing', '#fde047', () => [
+      ...makeCylinder(0, 0, 0, 11, 8, 18, 'y', [234, 179, 8]),
+      ...makeCylinder(0, 0, 0, 4.5, 8.6, 12, 'y', [30, 41, 59])
+    ]);
+
+    // 4. L-Knuckle Arm (explodes DOWN -Y)
+    addPart([0, -30, 0], [0, -70, 0], '4. L-Knuckle Arm', '#60a5fa', () => [
+      ...makeBox(0, 36, -34, 28, 12, 76, [37, 99, 235]),
+      ...makeBox(0, -18, -68, 28, 114, 14, [29, 78, 216])
+    ]);
+
+    // 5. M8 x 45mm Kingpin Bolt (explodes DOWN -Y)
+    addPart([0, -10, 0], [0, -120, 0], '5. M8x45mm Kingpin Bolt', '#e2e8f0', () => [
+      ...makeCylinder(0, 0, 0, 4, 45, 10, 'y', [226, 232, 240]),
+      ...makeCylinder(0, -24, 0, 7.5, 6, 6, 'y', [203, 213, 225])
+    ]);
+
+    // 6. 2x M4 Mounting Bolts
+    addPart([0, -72, -68], [0, -108, -20], '6. 2x M4 Bolts', '#4ade80', () => [
+      ...makeCylinder(-10, 0, 0, 2.3, 20, 8, 'y', [74, 222, 128]),
+      ...makeCylinder(10, 0, 0, 2.3, 20, 8, 'y', [74, 222, 128])
+    ]);
+
+    // 7. Flat Bulkhead-Nut L-Plate Motor Mount
+    addPart([0, -98, -50], [0, -110, -10], '7. Flat Bulkhead-Nut Plate', '#38bdf8', () => [
+      ...makeBox(0, 0, 0, 50, 58, 4, [59, 130, 246]),
+      ...makeBox(0, 26.5, -16, 50, 5, 36, [37, 99, 235]),
+      ...makeCylinder(0, -4, 0, 6.25, 4.6, 16, 'z', [15, 23, 42])
+    ]);
+
+    // 8. REES52 12V 150RPM Motor (explodes INBOARD -Z)
+    addPart([0, -102, -50], [0, -110, -115], '8. 12V 150RPM Motor', '#94a3b8', () => [
+      ...makeCylinder(0, 0, -15.5, 18.5, 27, 18, 'z', [51, 65, 85]),
+      ...makeCylinder(0, 0, -53, 16, 48, 18, 'z', [203, 213, 225]),
+      ...makeCylinder(0, 0, 3, 6, 14, 14, 'z', [71, 85, 105]),
+      ...makeCylinder(0, 0, 24, 3, 32, 12, 'z', [241, 245, 249])
+    ]);
+
+    // 9. Built-in Motor Hex Nut (explodes OUTBOARD +Z)
+    addPart([0, -102, -44], [0, -110, 55], '9. Built-in Motor Hex Nut', '#f8fafc', () => [
+      ...makeCylinder(0, 0, 0, 11, 7, 6, 'z', [226, 232, 240])
+    ]);
+
+    // 10. 6mm Wheel Hub Coupler (explodes OUTBOARD +Z)
+    addPart([0, -102, -25], [0, -110, 115], '10. 6mm Hub Coupler', '#facc15', () => [
+      ...makeCylinder(0, 0, 0, 9, 14, 6, 'z', [234, 179, 8])
+    ]);
+
+    // 11. 150x100mm Rover Wheel (explodes OUTBOARD +Z)
+    addPart([0, -102, 22], [0, -110, 195], '11. 150mm Rover Wheel', '#fb923c', () => [
+      ...makeCylinder(0, 0, 0, 75, 100, 24, 'z', [51, 65, 85], 0.55),
+      ...makeCylinder(0, 0, 0, 38, 102, 16, 'z', [100, 116, 139], 0.75)
+    ]);
+
+    let targetT = 0.55, currentT = 0.55, showLabels = true;
+    const slider = document.getElementById('explodeSlider');
+    const pctDisp = document.getElementById('pct-disp');
+    slider.addEventListener('input', e => { targetT = parseFloat(e.target.value) / 100; });
+    function setTarget(val) { targetT = val / 100; slider.value = val; }
+    function toggleLabels() { showLabels = !showLabels; }
+
+    function project(p) {
+      const x = p[0] - cam.target[0];
+      const y = p[1] - cam.target[1];
+      const z = p[2] - cam.target[2];
+
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+      const x1 = x * cy - z * sy;
+      const z1 = x * sy + z * cy;
+
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const y2 = y * cp - z1 * sp;
+      const z2 = y * sp + z1 * cp;
+
+      const cz = cam.dist - z2;
+      if (cz < 10) return null;
+      const fov = Math.min(W, H) * 0.95;
+      return {
+        sx: W / 2 + (x1 * fov) / cz,
+        sy: H / 2 - (y2 * fov) / cz,
+        z: cz
+      };
+    }
+
+    function drawLine3D(p1, p2, color, width = 1.5, dashed = false) {
+      const a = project(p1), b = project(p2);
+      if (!a || !b) return;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      if (dashed) ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.moveTo(a.sx, a.sy);
+      ctx.lineTo(b.sx, b.sy);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      currentT += (targetT - currentT) * Math.min(1, dt * 8);
+      pctDisp.textContent = `${Math.round(currentT * 100)}%`;
+
+      ctx.fillStyle = '#0b1120';
+      ctx.fillRect(0, 0, W, H);
+
+      // Reference floor grid (at y = -235mm)
+      const gy = -235;
+      for (let g = -250; g <= 250; g += 50) {
+        drawLine3D([g, gy, -250], [g, gy, 250], g === 0 ? 'rgba(56,189,248,0.28)' : 'rgba(30,41,59,0.7)', 1);
+        drawLine3D([-250, gy, g], [250, gy, g], g === 0 ? 'rgba(56,189,248,0.28)' : 'rgba(30,41,59,0.7)', 1);
+      }
+
+      // Collect and depth-sort all 3D faces
+      const drawList = [];
+      const labelAnchors = [];
+
+      for (const part of parts) {
+        const px = part.base[0] + part.offset[0] * currentT;
+        const py = part.base[1] + part.offset[1] * currentT;
+        const pz = part.base[2] + part.offset[2] * currentT;
+
+        const lp = project([px, py, pz]);
+        if (lp) labelAnchors.push({ text: part.label, color: part.labelColor, sx: lp.sx, sy: lp.sy, z: lp.z });
+
+        for (const f of part.faces) {
+          const wVerts = f.verts.map(v => [v[0] + px, v[1] + py, v[2] + pz]);
+          const pVerts = [];
+          let valid = true, zSum = 0;
+          for (const wv of wVerts) {
+            const pv = project(wv);
+            if (!pv) { valid = false; break; }
+            pVerts.push(pv);
+            zSum += pv.z;
+          }
+          if (!valid) continue;
+          const n = norm(cross(sub(wVerts[1], wVerts[0]), sub(wVerts[2], wVerts[0])));
+          drawList.push({
+            pVerts,
+            zAvg: zSum / wVerts.length,
+            fill: shadeColor(f.color, n, f.alpha),
+            stroke: f.stroke
+          });
+        }
+      }
+
+      drawList.sort((a, b) => b.zAvg - a.zAvg);
+
+      for (const poly of drawList) {
+        ctx.beginPath();
+        ctx.moveTo(poly.pVerts[0].sx, poly.pVerts[0].sy);
+        for (let i = 1; i < poly.pVerts.length; i++) {
+          ctx.lineTo(poly.pVerts[i].sx, poly.pVerts[i].sy);
+        }
+        ctx.closePath();
+        ctx.fillStyle = poly.fill;
+        ctx.fill();
+        if (poly.stroke) {
+          ctx.strokeStyle = poly.stroke;
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+      }
+
+      // SolidWorks-style Yellow Dashed Assembly Guide Lines
+      // 1) Vertical Kingpin Axis (Servo -> Bearing -> Knuckle -> M8 Bolt)
+      drawLine3D([0, 140, 0], [0, -165, 0], '#fde047', 1.8, true);
+      // 2) Horizontal Wheel Drive Axis (Motor -> Plate -> Nut -> Coupler -> Wheel)
+      const wy = -102 - 110 * currentT;
+      drawLine3D([0, wy, -220], [0, wy, 250], '#fde047', 1.8, true);
+
+      // Part Labels
+      if (showLabels) {
+        ctx.font = '11px monospace';
+        ctx.textBaseline = 'middle';
+        for (const lbl of labelAnchors) {
+          const tw = ctx.measureText(lbl.text).width;
+          const bx = lbl.sx - (tw + 10) / 2;
+          const by = lbl.sy - 10;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+          ctx.strokeStyle = lbl.color;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(bx, by, tw + 10, 20, 4) : ctx.rect(bx, by, tw + 10, 20);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillText(lbl.text, bx + 5, lbl.sy);
+        }
+      }
+
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

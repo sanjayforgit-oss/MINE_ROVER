@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>M.I.N.E.R.S. - Interactive 3D Hardware &amp; Bolt Locator</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #0b1120; color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden; user-select: none;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    #header {
+      position: absolute; top: 14px; left: 14px; z-index: 100;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px);
+      padding: 13px 18px; border-radius: 10px; border: 1px solid #334155; max-width: 360px;
+    }
+    h2 { margin: 0 0 6px 0; font-size: 16px; color: #38bdf8; }
+    p { margin: 3px 0; font-size: 12px; color: #94a3b8; line-height: 1.4; }
+    #bom-panel {
+      position: absolute; top: 14px; right: 14px; z-index: 100;
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(8px);
+      padding: 13px 14px; border-radius: 10px; border: 1px solid #334155; width: 335px;
+      max-height: calc(100vh - 90px); overflow-y: auto;
+    }
+    .panel-title {
+      font-size: 11px; font-weight: 700; color: #cbd5e1; text-transform: uppercase;
+      letter-spacing: 0.8px; border-bottom: 1px solid #334155; padding-bottom: 6px; margin-bottom: 8px;
+    }
+    .bom-btn {
+      width: 100%; text-align: left; background: #1e293b; color: #e2e8f0;
+      border: 1px solid #334155; border-radius: 7px; padding: 8px 10px;
+      margin-bottom: 6px; cursor: pointer; transition: all 0.14s;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .bom-btn:hover { border-color: #38bdf8; background: #26354d; }
+    .bom-btn.active {
+      background: #0c4a6e; border-color: #fde047;
+      box-shadow: 0 0 12px rgba(253, 224, 71, 0.3);
+    }
+    .bom-top { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 700; }
+    .bom-qty { font-family: monospace; font-size: 11.5px; color: #fde047; background: rgba(15,23,42,0.7); padding: 1px 6px; border-radius: 4px; }
+    .bom-sub { font-size: 11px; color: #94a3b8; }
+    #controls {
+      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 100;
+      background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(8px);
+      padding: 10px 18px; border-radius: 12px; border: 1px solid #38bdf8;
+      display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+    }
+    .btn {
+      background: #0284c7; color: white; border: none; padding: 7px 13px;
+      border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: #0369a1; }
+    .btn-outline { background: transparent; border: 1px solid #475569; color: #cbd5e1; }
+    .btn-outline:hover { background: #1e293b; }
+    #active-info {
+      position: absolute; bottom: 72px; left: 14px; z-index: 100;
+      background: rgba(15, 23, 42, 0.90); border: 1px solid #fde047;
+      padding: 9px 14px; border-radius: 8px; font-size: 12px; color: #fde047; max-width: 460px;
+    }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <h2>3D Hardware &amp; Bolt Locator</h2>
+    <p>Click any screw, nut, washer, or bearing on the right to <b>highlight its exact positions</b> on the entire rover. Left-drag to rotate, scroll to zoom.</p>
+  </div>
+
+  <div id="bom-panel">
+    <div class="panel-title">Click Component to Highlight on Rover</div>
+    <div id="bom-list"></div>
+  </div>
+
+  <div id="active-info">Selected: <b>All Hardware</b> — Click any item on the right to isolate &amp; highlight it.</div>
+
+  <div id="controls">
+    <button class="btn" onclick="selectItem('all')">Show All Hardware</button>
+    <button class="btn btn-outline" onclick="toggleLabels()">Toggle Pin Labels</button>
+    <button class="btn btn-outline" onclick="resetView()">Reset View</button>
+  </div>
+
+  <canvas id="scene"></canvas>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+    function resize() {
+      DPR = window.devicePixelRatio || 1;
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * DPR; canvas.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const cam = { yaw: 0.72, pitch: 0.30, dist: 1020, target: [0, -20, 0] };
+    function resetView() { cam.yaw = 0.72; cam.pitch = 0.30; cam.dist = 1020; cam.target = [0, -20, 0]; }
+
+    let dragMode = null, lastX = 0, lastY = 0;
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('mousedown', e => {
+      dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { dragMode = null; });
+    window.addEventListener('mousemove', e => {
+      if (!dragMode) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      if (dragMode === 'orbit') {
+        cam.yaw -= dx * 0.008;
+        cam.pitch = Math.max(-1.45, Math.min(1.45, cam.pitch + dy * 0.008));
+      } else {
+        const scale = cam.dist * 0.0014;
+        const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+        cam.target[0] -= (cy * dx) * scale;
+        cam.target[2] += (sy * dx) * scale;
+        cam.target[1] += dy * scale;
+      }
+    });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      cam.dist = Math.max(180, Math.min(2500, cam.dist * (1 + e.deltaY * 0.001)));
+    }, { passive: false });
+
+    const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; };
+
+    const light1 = norm([0.5, 0.85, 0.65]);
+    const light2 = norm([-0.6, -0.3, -0.5]);
+    function shadeColor(rgb, n, alpha = 1) {
+      const d1 = Math.max(0, dot(n, light1));
+      const d2 = Math.max(0, dot(n, light2));
+      const f = Math.min(1.22, 0.36 + 0.68 * d1 + 0.22 * d2);
+      const r = Math.min(255, Math.round(rgb[0] * f));
+      const g = Math.min(255, Math.round(rgb[1] * f));
+      const b = Math.min(255, Math.round(rgb[2] * f));
+      return alpha < 1 ? `rgba(${r},${g},${b},${alpha})` : `rgb(${r},${g},${b})`;
+    }
+
+    function makeBox(cx, cy, cz, sx, sy, sz, color, alpha = 1, stroke = null) {
+      const hx = sx/2, hy = sy/2, hz = sz/2;
+      const v = [
+        [cx-hx, cy-hy, cz-hz], [cx+hx, cy-hy, cz-hz], [cx+hx, cy+hy, cz-hz], [cx-hx, cy+hy, cz-hz],
+        [cx-hx, cy-hy, cz+hz], [cx+hx, cy-hy, cz+hz], [cx+hx, cy+hy, cz+hz], [cx-hx, cy+hy, cz+hz]
+      ];
+      const idx = [[0,3,2,1], [4,5,6,7], [0,1,5,4], [2,3,7,6], [0,4,7,3], [1,2,6,5]];
+      return idx.map(q => ({ verts: q.map(i => v[i]), color, alpha, stroke }));
+    }
+
+    function makeBeam(p1, p2, w, color, alpha = 1) {
+      const dir = sub(p2, p1), len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+      const u = [dir[0]/len, dir[1]/len, dir[2]/len];
+      const up = Math.abs(u[1]) < 0.9 ? [0,1,0] : [1,0,0];
+      const side = norm(cross(u, up)), perp = norm(cross(side, u)), hw = w / 2;
+      const ring = p => [
+        [p[0]-side[0]*hw-perp[0]*hw, p[1]-side[1]*hw-perp[1]*hw, p[2]-side[2]*hw-perp[2]*hw],
+        [p[0]+side[0]*hw-perp[0]*hw, p[1]+side[1]*hw-perp[1]*hw, p[2]+side[2]*hw-perp[2]*hw],
+        [p[0]+side[0]*hw+perp[0]*hw, p[1]+side[1]*hw+perp[1]*hw, p[2]+side[2]*hw+perp[2]*hw],
+        [p[0]-side[0]*hw+perp[0]*hw, p[1]-side[1]*hw+perp[1]*hw, p[2]-side[2]*hw+perp[2]*hw]
+      ];
+      const r1 = ring(p1), r2 = ring(p2), faces = [];
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        faces.push({ verts: [r1[i], r1[j], r2[j], r2[i]], color, alpha, stroke: null });
+      }
+      return faces;
+    }
+
+    function makeCylinder(cx, cy, cz, r, len, segs, axis, color, alpha = 1, stroke = null) {
+      const faces = [], h = len / 2, ringA = [], ringB = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const c = Math.cos(a) * r, s = Math.sin(a) * r;
+        if (axis === 'y') { ringA.push([cx+c, cy-h, cz+s]); ringB.push([cx+c, cy+h, cz+s]); }
+        else { ringA.push([cx+c, cy+s, cz-h]); ringB.push([cx+c, cy+s, cz+h]); }
+      }
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % segs;
+        faces.push({ verts: [ringA[i], ringA[j], ringB[j], ringB[i]], color, alpha, stroke });
+      }
+      faces.push({ verts: [...ringA].reverse(), color, alpha, stroke });
+      faces.push({ verts: [...ringB], color, alpha, stroke });
+      return faces;
+    }
+
+    // =========================================================================
+    // 1. GHOSTED FULL ROVER STRUCTURE (ALWAYS VISIBLE)
+    // =========================================================================
+    const roverShell = [];
+    // Body Frame (13x13 steel)
+    for (const y of [-5, 75]) {
+      roverShell.push(...makeBox(0, y, -125, 440, 13, 13, [100, 116, 139], 0.25));
+      roverShell.push(...makeBox(0, y,  125, 440, 13, 13, [100, 116, 139], 0.25));
+      roverShell.push(...makeBox(-220, y, 0, 13, 13, 250, [100, 116, 139], 0.25));
+      roverShell.push(...makeBox( 220, y, 0, 13, 13, 250, [100, 116, 139], 0.25));
+    }
+    for (const x of [-220, 220]) for (const z of [-125, 125]) {
+      roverShell.push(...makeBox(x, 35, z, 13, 80, 13, [100, 116, 139], 0.25));
+    }
+    roverShell.push(...makeBox(0, 75, 0, 13, 13, 250, [100, 116, 139], 0.25));
+    roverShell.push(...makeBox(0, 114, 0, 13, 13, 320, [148, 163, 184], 0.30)); // Diff crossbar
+
+    for (const side of [-1, 1]) {
+      const zR = side * 165, zB = side * 202;
+      roverShell.push(...makeBeam([71, 35, zR], [282, 7, zR], 13, [148, 163, 184], 0.32));
+      roverShell.push(...makeBeam([71, 35, zR], [-110, -27, zR], 13, [148, 163, 184], 0.32));
+      roverShell.push(...makeBeam([71, 35, zR], [71, 135, zR], 13, [148, 163, 184], 0.32));
+      roverShell.push(...makeBeam([-110, -27, zB], [-4, -123, zB], 13, [148, 163, 184], 0.32));
+      roverShell.push(...makeBeam([-110, -27, zB], [-259, 7, zB], 13, [148, 163, 184], 0.32));
+      roverShell.push(...makeBeam([0, 114, side*155], [71, 135, zR], 8, [100, 116, 139], 0.32));
+
+      // Corners (Saddles + Servos + Knuckles + Wheels)
+      for (const c of [{ x: 282, z: zR }, { x: -259, z: zB }]) {
+        roverShell.push(...makeBox(c.x, 7, c.z, 64, 44, 28, [56, 189, 248], 0.20));
+        roverShell.push(...makeBox(c.x, 17, c.z, 40, 42, 20, [34, 197, 94], 0.20));
+        roverShell.push(...makeBox(c.x, -30, c.z - side * 28, 34, 146, 12, [37, 99, 235], 0.22));
+        roverShell.push(...makeCylinder(c.x, -118, c.z + side * 36, 75, 92, 16, 'z', [71, 85, 105], 0.18));
+      }
+      // Mid Fixed Wheel
+      roverShell.push(...makeBox(-4, -123, zB + side * 12, 48, 54, 6, [59, 130, 246], 0.22));
+      roverShell.push(...makeCylinder(-4, -123, zB + side * 56, 75, 92, 16, 'z', [71, 85, 105], 0.18));
+    }
+
+    // =========================================================================
+    // 2. CLICKABLE BOM HARDWARE ITEMS + EXACT 3D POSITIONS ON ROVER
+    // =========================================================================
+    const BOM = [
+      {
+        id: 'm3', name: 'M3 × 12mm Allen + M3 Nyloc', qty: '32 used (40 in cart)',
+        where: '16× on 4× MG996R servo mounts + 16× on 4× 25T aluminum horns',
+        color: [74, 222, 128], hex: '#4ade80',
+        build: () => {
+          const pts = [];
+          for (const side of [-1, 1]) {
+            for (const c of [{ x: 282, z: side*165 }, { x: -259, z: side*202 }]) {
+              // 4x on MG996R flange
+              for (const dx of [-24, 24]) for (const dz of [-5, 5]) {
+                pts.push({ pos: [c.x + dx, 24, c.z + dz], geo: makeCylinder(0,0,0, 3.2, 14, 8, 'y', [74,222,128]) });
+              }
+              // 4x on 25T horn top arm
+              for (const [dx, dz] of [[7,0],[-7,0],[0,7],[0,-7]]) {
+                pts.push({ pos: [c.x + dx, 50, c.z + dz], geo: makeCylinder(0,0,0, 2.8, 12, 8, 'y', [74,222,128]) });
+              }
+            }
+          }
+          return pts;
+        }
+      },
+      {
+        id: 'm4', name: 'M4 × 25mm Hex + M4 Nyloc', qty: '12 used (20 in cart)',
+        where: '8× clamping 4× Servo Saddles to 13×13 rods + 4× on Mid-Bogie plates',
+        color: [56, 189, 248], hex: '#38bdf8',
+        build: () => {
+          const pts = [];
+          for (const side of [-1, 1]) {
+            const zR = side*165, zB = side*202;
+            for (const dx of [-48, -68]) pts.push({ pos: [282 + dx, 10, zR], geo: makeCylinder(0,0,0, 4, 28, 8, 'z', [56,189,248]) });
+            for (const dx of [48, 68])   pts.push({ pos: [-259 + dx, 10, zB], geo: makeCylinder(0,0,0, 4, 28, 8, 'z', [56,189,248]) });
+            for (const dx of [-10, 10])  pts.push({ pos: [-4 + dx, -110, zB + side*4], geo: makeCylinder(0,0,0, 4, 26, 8, 'z', [56,189,248]) });
+          }
+          return pts;
+        }
+      },
+      {
+        id: 'm5', name: 'M5 × 30mm Hex + Nyloc + Washer', qty: '28 used (30 in cart)',
+        where: '18× clamping 4× Boomerang Gussets + 10× mounting 5× KFL08 bearings',
+        color: [251, 146, 60], hex: '#fb923c',
+        build: () => {
+          const pts = [];
+          for (const side of [-1, 1]) {
+            const zR = side*165, zB = side*202;
+            // Rocker Apex gusset (5x)
+            for (const [x, y] of [[121,28],[166,22],[23,18],[-21,3],[71,79]]) {
+              pts.push({ pos: [x, y, zR], geo: makeCylinder(0,0,0, 4.5, 32, 8, 'z', [251,146,60]) });
+            }
+            // Bogie Apex gusset (4x)
+            for (const [x, y] of [[-68,-65],[-34,-96],[-156,-17],[-198,-7]]) {
+              pts.push({ pos: [x, y, zB], geo: makeCylinder(0,0,0, 4.5, 32, 8, 'z', [251,146,60]) });
+            }
+            // KFL08 flange bolts (2x per bearing)
+            for (const dx of [-18, 18]) {
+              pts.push({ pos: [71 + dx, 35, side*145], geo: makeCylinder(0,0,0, 4.2, 16, 8, 'z', [251,146,60]) });
+              pts.push({ pos: [-110 + dx, -27, side*184], geo: makeCylinder(0,0,0, 4.2, 16, 8, 'z', [251,146,60]) });
+            }
+          }
+          for (const dz of [-18, 18]) pts.push({ pos: [0, 98, dz], geo: makeCylinder(0,0,0, 4.2, 16, 8, 'y', [251,146,60]) });
+          return pts;
+        }
+      },
+      {
+        id: 'm8_30', name: 'M8 × 30mm Allen + M8 Nyloc', qty: '4 used (8 in cart)',
+        where: '4× Steering Kingpin Bolts through 608ZZ bearings on C-Knuckle bottom arms',
+        color: [253, 224, 71], hex: '#fde047',
+        build: () => {
+          const pts = [];
+          for (const side of [-1, 1]) {
+            for (const c of [{ x: 282, z: side*165 }, { x: -259, z: side*202 }]) {
+              pts.push({ pos: [c.x, -20, c.z], geo: makeCylinder(0,0,0, 6.5, 34, 10, 'y', [253,224,71]) });
+            }
+          }
+          return pts;
+        }
+      },
+      {
+        id: 'm8_50', name: 'M8 × 50mm Allen + M8 Nyloc', qty: '5 used (8 in cart)',
+        where: '4× Main Rocker/Bogie Pivot Shafts (through KFL08) + 1× Diff Center Pivot',
+        color: [244, 114, 182], hex: '#f472b6',
+        build: () => {
+          const pts = [{ pos: [0, 98, 0], geo: makeCylinder(0,0,0, 7, 50, 10, 'y', [244,114,182]) }];
+          for (const side of [-1, 1]) {
+            pts.push({ pos: [71, 35, side*145], geo: makeCylinder(0,0,0, 7, 52, 10, 'z', [244,114,182]) });
+            pts.push({ pos: [-110, -27, side*184], geo: makeCylinder(0,0,0, 7, 52, 10, 'z', [244,114,182]) });
+          }
+          return pts;
+        }
+      },
+      {
+        id: 'b608', name: '608ZZ Bearing (8×22×7mm)', qty: '4 used (4 in cart)',
+        where: 'Pressed into the bottom pockets of the 4× Servo Saddle Brackets',
+        color: [234, 179, 8], hex: '#eab308',
+        build: () => {
+          const pts = [];
+          for (const side of [-1, 1]) {
+            for (const c of [{ x: 282, z: side*165 }, { x: -259, z: side*202 }]) {
+              pts.push({ pos: [c.x, -11, c.z], geo: makeCylinder(0,0,0, 13, 9, 18, 'y', [234,179,8]) });
+            }
+          }
+          return pts;
+        }
+      },
+      {
+        id: 'kfl08', name: 'KFL08 Flange Bearing (8mm)', qty: '5 used (buy separately)',
+        where: '2× Rocker-to-Body + 2× Bogie-to-Rocker + 1× Top Diff Center',
+        color: [167, 139, 250], hex: '#a78bfa',
+        build: () => {
+          const pts = [{ pos: [0, 98, 0], geo: makeBox(0,0,0, 27, 12, 48, [167,139,250]) }];
+          for (const side of [-1, 1]) {
+            pts.push({ pos: [71, 35, side*145], geo: makeBox(0,0,0, 48, 27, 12, [167,139,250]) });
+            pts.push({ pos: [-110, -27, side*184], geo: makeBox(0,0,0, 48, 27, 12, [167,139,250]) });
+          }
+          return pts;
+        }
+      },
+      {
+        id: 'horn25t', name: '25T Aluminum Servo Horn', qty: '4 used (buy separately)',
+        where: 'Clamped on top of the 4× MG996R servos, bolted to C-Knuckle top arms',
+        color: [226, 232, 240], hex: '#e2e8f0',
+        build: () => {
+          const pts = [];
+          for (const side of [-1, 1]) {
+            for (const c of [{ x: 282, z: side*165 }, { x: -259, z: side*202 }]) {
+              pts.push({ pos: [c.x, 42, c.z], geo: makeCylinder(0,0,0, 12, 6, 16, 'y', [226,232,240]) });
+            }
+          }
+          return pts;
+        }
+      },
+      {
+        id: 'm12w', name: 'M12 Flat Washer (Motor Nut)', qty: '6 used (buy separately)',
+        where: '1× between each REES52 built-in hex nut and the 3D-printed flange',
+        color: [45, 212, 191], hex: '#2dd4bf',
+        build: () => {
+          const pts = [];
+          for (const side of [-1, 1]) {
+            pts.push({ pos: [282, -118, side*145], geo: makeCylinder(0,0,0, 12, 4, 16, 'z', [45,212,191]) });
+            pts.push({ pos: [-259, -118, side*182], geo: makeCylinder(0,0,0, 12, 4, 16, 'z', [45,212,191]) });
+            pts.push({ pos: [-4, -123, side*214], geo: makeCylinder(0,0,0, 12, 4, 16, 'z', [45,212,191]) });
+          }
+          return pts;
+        }
+      }
+    ];
+
+    const builtBOM = BOM.map(item => ({ ...item, instances: item.build() }));
+
+    // Build right-side BOM UI
+    const bomListEl = document.getElementById('bom-list');
+    const infoEl = document.getElementById('active-info');
+    let activeId = 'all', showLabels = true;
+
+    for (const item of builtBOM) {
+      const btn = document.createElement('button');
+      btn.className = 'bom-btn';
+      btn.id = `btn-${item.id}`;
+      btn.innerHTML = `
+        <div class="bom-top">
+          <span style="color:${item.hex};">● ${item.name}</span>
+          <span class="bom-qty">${item.qty}</span>
+        </div>
+        <div class="bom-sub">${item.where}</div>
+      `;
+      btn.onclick = () => selectItem(item.id);
+      bomListEl.appendChild(btn);
+    }
+
+    function selectItem(id) {
+      activeId = id;
+      for (const item of builtBOM) {
+        document.getElementById(`btn-${item.id}`).classList.toggle('active', item.id === id);
+      }
+      if (id === 'all') {
+        infoEl.innerHTML = 'Selected: <b>All Hardware</b> — Click any item on the right to isolate &amp; highlight it.';
+      } else {
+        const it = builtBOM.find(x => x.id === id);
+        infoEl.innerHTML = `<b style="color:${it.hex}">${it.name} (${it.qty}):</b> ${it.where}`;
+      }
+    }
+    function toggleLabels() { showLabels = !showLabels; }
+
+    function project(p) {
+      const x = p[0] - cam.target[0], y = p[1] - cam.target[1], z = p[2] - cam.target[2];
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+      const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+      const cz = cam.dist - z2;
+      if (cz < 15) return null;
+      const fov = Math.min(W, H) * 0.95;
+      return { sx: W / 2 + (x1 * fov) / cz, sy: H / 2 - (y2 * fov) / cz, z: cz };
+    }
+
+    function drawLine3D(p1, p2, color) {
+      const a = project(p1), b = project(p2);
+      if (!a || !b) return;
+      ctx.strokeStyle = color; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+    }
+
+    function frame(now) {
+      ctx.fillStyle = '#0b1120';
+      ctx.fillRect(0, 0, W, H);
+
+      for (let g = -500; g <= 500; g += 100) {
+        drawLine3D([g, -205, -500], [g, -205, 500], g === 0 ? 'rgba(56,189,248,0.22)' : 'rgba(30,41,59,0.55)');
+        drawLine3D([-500, -205, g], [500, -205, g], g === 0 ? 'rgba(56,189,248,0.22)' : 'rgba(30,41,59,0.55)');
+      }
+
+      const drawList = [], pinPoints = [];
+
+      // Ghosted entire rover
+      for (const f of roverShell) {
+        const pVerts = [];
+        let valid = true, zSum = 0;
+        for (const wv of f.verts) {
+          const pv = project(wv);
+          if (!pv) { valid = false; break; }
+          pVerts.push(pv); zSum += pv.z;
+        }
+        if (!valid) continue;
+        const n = norm(cross(sub(f.verts[1], f.verts[0]), sub(f.verts[2], f.verts[0])));
+        drawList.push({ pVerts, zAvg: zSum / f.verts.length, fill: shadeColor(f.color, n, f.alpha), stroke: null });
+      }
+
+      // Highlighted hardware items
+      const pulse = 0.78 + 0.22 * Math.sin(now * 0.006);
+      for (const item of builtBOM) {
+        const isSel = (activeId === 'all' || activeId === item.id);
+        if (!isSel) continue;
+        for (const inst of item.instances) {
+          const [ix, iy, iz] = inst.pos;
+          if (activeId !== 'all' && showLabels) {
+            const lp = project([ix, iy, iz]);
+            if (lp) pinPoints.push({ sx: lp.sx, sy: lp.sy, col: item.hex });
+          }
+          for (const f of inst.geo) {
+            const pVerts = [];
+            let valid = true, zSum = 0;
+            const wVerts = f.verts.map(v => [v[0] + ix, v[1] + iy, v[2] + iz]);
+            for (const wv of wVerts) {
+              const pv = project(wv);
+              if (!pv) { valid = false; break; }
+              pVerts.push(pv); zSum += pv.z;
+            }
+            if (!valid) continue;
+            const n = norm(cross(sub(wVerts[1], wVerts[0]), sub(wVerts[2], wVerts[0])));
+            drawList.push({
+              pVerts, zAvg: zSum / wVerts.length - 5, // bias highlighted hardware slightly forward
+              fill: shadeColor(item.color, n, activeId === 'all' ? 0.92 : pulse),
+              stroke: activeId === 'all' ? 'rgba(15,23,42,0.5)' : '#ffffff'
+            });
+          }
+        }
+      }
+
+      drawList.sort((a, b) => b.zAvg - a.zAvg);
+      for (const poly of drawList) {
+        ctx.beginPath();
+        ctx.moveTo(poly.pVerts[0].sx, poly.pVerts[0].sy);
+        for (let i = 1; i < poly.pVerts.length; i++) ctx.lineTo(poly.pVerts[i].sx, poly.pVerts[i].sy);
+        ctx.closePath();
+        ctx.fillStyle = poly.fill; ctx.fill();
+        if (poly.stroke) { ctx.strokeStyle = poly.stroke; ctx.lineWidth = 0.8; ctx.stroke(); }
+      }
+
+      // Highlighted target rings
+      for (const p of pinPoints) {
+        ctx.strokeStyle = p.col;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, 8 + 3 * Math.sin(now * 0.008), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

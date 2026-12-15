@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>M.I.N.E.R.S. - Rocker-Bogie & Wheels 3D Model Viewer</title>
+  <style>
+    body { margin: 0; background: #0f172a; color: #f8fafc; font-family: sans-serif; overflow: hidden; }
+    #info { position: absolute; top: 16px; left: 16px; z-index: 100; background: rgba(15,23,42,0.85); padding: 16px 20px; border-radius: 8px; border: 1px solid #334155; }
+    h2 { margin: 0 0 8px 0; font-size: 18px; color: #38bdf8; }
+    p { margin: 4px 0; font-size: 13px; color: #94a3b8; }
+    .badge { display: inline-block; background: #0284c7; color: white; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin-top: 6px; }
+    #controls { position: absolute; bottom: 16px; left: 16px; z-index: 100; background: rgba(15,23,42,0.85); padding: 10px 16px; border-radius: 8px; border: 1px solid #334155; font-size: 12px; color: #cbd5e1; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+  <div id="info">
+    <h2>M.I.N.E.R.S. Rocker-Bogie 3D Print Assembly</h2>
+    <p>Authentic 6WD + 4WS Rocker-Bogie & NASA Cleated Wheels</p>
+    <p>Scale: 1:1 Physical Robot (Wheelbase: 541.6 mm | Track: 460.0 mm | Wheel dia: 150 mm)</p>
+    <span class="badge">12 Printable STL Files in /3d_print_models/rocker_bogie_and_wheels/</span>
+  </div>
+  <div id="controls">
+    <b>Controls:</b> Left Click + Drag: Orbit &nbsp;|&nbsp; Right Click + Drag: Pan &nbsp;|&nbsp; Scroll: Zoom
+  </div>
+  <script>
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f172a);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 100);
+    camera.position.set(0.9, 0.7, 0.6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.target.set(0, 0, 0);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
+    scene.add(ambientLight);
+
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.5);
+    dirLight1.position.set(2, 4, 3);
+    scene.add(dirLight1);
+
+    const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.8);
+    dirLight2.position.set(-2, -2, -2);
+    scene.add(dirLight2);
+
+    const grid = new THREE.GridHelper(2.0, 20, 0x38bdf8, 0x334155);
+    grid.position.y = -0.223;
+    scene.add(grid);
+
+    const loader = new THREE.GLTFLoader();
+    loader.load('rocker_bogie_suspension_assembly.glb', function(gltf) {
+      scene.add(gltf.scene);
+    }, undefined, function(error) {
+      console.error(error);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+units("mm")
+
+# =========================================================================
+# M.I.N.E.R.S. Real-Hardware Steel-Rod Rover (Forma CAD)
+# Incorporates exact physical hardware specs:
+#   - 20x20x2mm Hollow Steel Rods (425 g/m)
+#   - 6x REES52 12V 150RPM Motors (37mm gearbox, 32mm body, 75mm L, 6mm shaft)
+#     housed inside 6x 3D-printable 2-Piece Clamshell Sandwich Enclosures!
+#   - 4x MG996R Steering Servos (40.7 x 19.7 x 42.9 mm, 55g, 11 kg*cm)
+#   - Electronics Bay: 12.8V 15Ah Battery (1.5kg, 150x100x95mm), Raspberry Pi 5,
+#     3x Dual H-Bridge Motor Drivers (L298N, 43x43x27mm), & 360° 2D LiDAR
+#   - Rigid Top Differential U-Clevis & 6001-2RS Bearing (Zero Shake!)
+# =========================================================================
+
+T = 20.0
+HI = 16.0
+
+def sq_tube_z(h_len) = extrude2d(
+  [(-T/2, -T/2), (T/2, -T/2), (T/2, T/2), (-T/2, T/2)],
+  -h_len/2, h_len/2,
+  holes=[[(-HI/2, -HI/2), (HI/2, -HI/2), (HI/2, HI/2), (-HI/2, HI/2)]]
+)
+def sq_tube_x(h_len) = sq_tube_z(h_len) | rot(0, 90, 0)
+def sq_tube_y(h_len) = sq_tube_z(h_len) | rot(90, 0, 0)
+
+def rod_between(x1, y1, z1, x2, y2, z2) = sq_tube_x(sqrt((x2-x1)*(x2-x1) + (y2-y1)*(y2-y1) + (z2-z1)*(z2-z1)))
+  | rot(0, -atan2(z2-z1, sqrt((x2-x1)*(x2-x1) + (y2-y1)*(y2-y1))) * 180.0 / pi, atan2(y2-y1, x2-x1) * 180.0 / pi)
+  | move((x1+x2)/2.0, (y1+y2)/2.0, (z1+z2)/2.0)
+
+def cyl_between(x1, y1, z1, x2, y2, z2, r) = cyl(r, sqrt((x2-x1)*(x2-x1) + (y2-y1)*(y2-y1) + (z2-z1)*(z2-z1)), axis=x)
+  | rot(0, -atan2(z2-z1, sqrt((x2-x1)*(x2-x1) + (y2-y1)*(y2-y1))) * 180.0 / pi, atan2(y2-y1, x2-x1) * 180.0 / pi)
+  | move((x1+x2)/2.0, (y1+y2)/2.0, (z1+z2)/2.0)
+
+# 1. Welded Chassis Cuboid + Bottom Skid Tray + Mid-Ribs + Center Bridge
+L = 440.0
+W = 290.0
+H = 120.0
+hx = L/2.0 - T/2.0
+hy = W/2.0 - T/2.0
+_bar_y = W - 2*T + 0.4
+_post_z = H - 2*T + 0.4
+
+chassis_frame = sq_tube_x(L)
+  | add(sq_tube_x(L), at=[(0, 2*hy, 0), (0, 0, 100), (0, 2*hy, 100)])
+  | add(sq_tube_y(_bar_y), at=[(-hx, hy, 0), (hx, hy, 0), (-hx, hy, 100), (hx, hy, 100)])
+  | add(sq_tube_z(_post_z), at=[(-hx, 0, 50), (hx, 0, 50), (-hx, 2*hy, 50), (hx, 2*hy, 50)])
+  | add(sq_tube_y(_bar_y), at=[(71.0, hy, 0), (71.0, hy, 100), (-140.0, hy, 0), (-140.0, hy, 100)])
+  | add(sq_tube_z(_post_z), at=[(71.0, 0, 50), (71.0, 2*hy, 50), (-140.0, 0, 50), (-140.0, 2*hy, 50)])
+  | add(sq_tube_x(211.0), at=[(-34.5, hy, 100.0)])
+  | move(0, -hy, 10)
+  | add(box(L - 10, W - 10, 3.0, at=(0, 0, 2.0))) # Bottom steel tray holding battery & electronics
+  | mat("chassis_dark_steel", color=(0.35, 0.38, 0.43), metallic=0.85, roughness=0.40)
+
+chassis_side_plates = box(80.0, 6.0, 120.0, at=[(71.0, 145.0, 60.0), (71.0, -145.0, 60.0)])
+  | mat("clevis_blue", color=(0.20, 0.55, 0.90), metallic=0.85, roughness=0.28)
+
+# 2. Internal Electronics & Power Components
+# 12.8V 15Ah LiFePO4 Battery (150 x 100 x 95 mm, 1.5 kg) placed rear-center for balance
+battery_pack = box(150.0, 100.0, 95.0, at=(-105.0, 0.0, 51.0))
+  | mat("battery_blue", color=(0.10, 0.35, 0.78), metallic=0.2, roughness=0.5)
+
+# Raspberry Pi 5 + AI HAT+ (88 x 60 x 30 mm) on front electronics deck
+raspberry_pi5 = box(88.0, 60.0, 26.0, at=(125.0, 0.0, 18.0))
+  | mat("pcb_green", color=(0.12, 0.58, 0.28), metallic=0.3, roughness=0.4)
+
+# 3x Dual H-Bridge Motor Drivers (L298N: 43 x 43 x 27 mm each -> drives 6x REES52 motors)
+motor_drivers = box(43.0, 43.0, 27.0, at=[(125.0, 82.0, 18.0), (125.0, -82.0, 18.0), (20.0, 82.0, 18.0)])
+  | mat("driver_red", color=(0.75, 0.16, 0.16), metallic=0.3, roughness=0.45)
+
+# 360° 2D LiDAR (YDLIDAR X2L / RPLIDAR A1: 76mm dia x 40mm) on front top mount bridge (clear of Diff bar!)
+lidar_unit = cyl(38.0, 40.0, axis=z, at=(140.0, 0.0, 140.0))
+  | mat("lidar_black", color=(0.08, 0.09, 0.11), metallic=0.7, roughness=0.25)
+
+# 3. Rocker Arms + Bogie Arms (20x20mm Hollow Steel Rods)
+rocker_arms = rod_between(71.0, 155.0, 60.0, 282.6, 230.0, 32.1)
+  | add(rod_between(71.0, 155.0, 60.0, -110.0, 180.0, -2.0))
+  | add(rod_between(71.0, 155.0, 60.0, 71.0, 155.0, 165.0))
+  | add(rod_between(71.0, -155.0, 60.0, 282.6, -230.0, 32.1))
+  | add(rod_between(71.0, -155.0, 60.0, -110.0, -180.0, -2.0))
+  | add(rod_between(71.0, -155.0, 60.0, 71.0, -155.0, 165.0))
+  | mat("rocker_steel_rod", color=(0.68, 0.72, 0.78), metallic=0.90, roughness=0.25)
+
+bogie_arms = rod_between(-110.0, 206.0, -2.0, -3.7, 205.0, -97.9)
+  | add(rod_between(-110.0, 206.0, -2.0, -259.0, 230.0, 31.8))
+  | add(rod_between(-110.0, -206.0, -2.0, -3.7, -205.0, -97.9))
+  | add(rod_between(-110.0, -206.0, -2.0, -259.0, -230.0, 31.8))
+  | mat("bogie_steel_rod", color=(0.60, 0.65, 0.72), metallic=0.90, roughness=0.28)
+
+# 4. Rigid Top Differential Center Post + 260mm Crossbar + M6 Turnbuckles
+diff_crossbar = sq_tube_y(260.0)
+  | move(-10.0, 0.0, 165.0)
+  | mat("diff_steel_rod", color=(0.85, 0.68, 0.22), metallic=0.88, roughness=0.25)
+
+diff_tierods = cyl_between(-10.0, 130.0, 165.0, 71.0, 155.0, 165.0, 5.0)
+  | add(cyl_between(-10.0, -130.0, 165.0, 71.0, -155.0, 165.0, 5.0))
+  | add(cyl_between(20.0, 139.2, 165.0, 41.0, 145.8, 165.0, 7.5))
+  | add(cyl_between(20.0, -139.2, 165.0, 41.0, -145.8, 165.0, 7.5))
+  | mat("alt_tierod", color=(0.15, 0.55, 0.95), metallic=0.90, roughness=0.20)
+
+heim_joints = cyl(9.0, 12.0, axis=z, at=[
+    (-10.0, 130.0, 165.0), (-10.0, -130.0, 165.0),
+    (71.0, 155.0, 165.0),  (71.0, -155.0, 165.0)
+  ])
+  | mat("ball_bearing_gold", color=(0.95, 0.78, 0.15), metallic=0.95, roughness=0.15)
+
+# 5. 4x MG996R Steering Servos (40.7 x 19.7 x 42.9 mm) inside Welded Steel Servo Slots
+_servo_bracket = box(52.0, 32.0, 50.0) | cut(box(41.5, 20.5, 44.0, at=(0, 0, 4)))
+servo_housings = _servo_bracket | move(282.6, 230.0, 32.1)
+  | add(_servo_bracket | move(282.6, -230.0, 32.1))
+  | add(_servo_bracket | move(-259.0, 230.0, 31.8))
+  | add(_servo_bracket | move(-259.0, -230.0, 31.8))
+  | mat("clevis_blue", color=(0.20, 0.55, 0.90), metallic=0.85, roughness=0.28)
+
+steering_servos = box(40.7, 19.7, 42.9, at=[
+    (282.6, 230.0, 36.1), (282.6, -230.0, 36.1),
+    (-259.0, 230.0, 35.8), (-259.0, -230.0, 35.8)
+  ])
+  | mat("mg996r_servo", color=(0.12, 0.65, 0.35), metallic=0.4, roughness=0.45)
+
+# 6. 4x Inboard L-Knuckle Arms + 6x 3D-Printable Clamshell ("Sandwich") Motor Enclosures
+def knuckle_arm_left(x0, z_top) = box(28.0, 76.0, 12.0, at=(x0, 196.0, z_top - 26.0))
+  | add(box(28.0, 14.0, 114.0), at=(x0, 162.0, z_top - 78.0))
+def knuckle_arm_right(x0, z_top) = box(28.0, 76.0, 12.0, at=(x0, -196.0, z_top - 26.0))
+  | add(box(28.0, 14.0, 114.0), at=(x0, -162.0, z_top - 78.0))
+
+knuckle_arms = knuckle_arm_left(282.6, 32.1)
+  | add(knuckle_arm_right(282.6, 32.1))
+  | add(knuckle_arm_left(-259.0, 31.8))
+  | add(knuckle_arm_right(-259.0, 31.8))
+  | mat("clevis_blue", color=(0.20, 0.55, 0.90), metallic=0.85, roughness=0.28)
+
+# 6x Closed 2-Piece Clamshell Sandwich Motor Enclosures (84x48x48mm enclosing 75mm REES52 motors)
+_pod_l = box(48.0, 84.0, 48.0) | add(box(62.0, 66.0, 12.0))
+_pod_r = box(48.0, 84.0, 48.0) | add(box(62.0, 66.0, 12.0))
+motor_sandwich_pods = _pod_l | move(282.6, 134.0, -98.0)
+  | add(_pod_r | move(282.6, -134.0, -98.0))
+  | add(_pod_l | move(-259.0, 134.0, -98.0))
+  | add(_pod_r | move(-259.0, -134.0, -98.0))
+  | add(_pod_l | move(-3.7, 176.0, -97.9))
+  | add(_pod_r | move(-3.7, -176.0, -97.9))
+  | mat("petg_pod", color=(0.18, 0.52, 0.85), metallic=0.15, roughness=0.42)
+
+# Only the 6mm rotating chrome motor shafts protrude out of the sealed sandwich pods into the wheels!
+motor_shafts = cyl(3.0, 72.0, axis=y, at=[
+    (282.6, 195.0, -98.0), (282.6, -195.0, -98.0),
+    (-259.0, 195.0, -98.0), (-259.0, -195.0, -98.0),
+    (-3.7, 238.0, -97.9), (-3.7, -238.0, -97.9)
+  ])
+  | mat("chrome_bolt", color=(0.92, 0.94, 0.98), metallic=0.98, roughness=0.10)
+
+# 7. Bearing Housings (including stiffened Top Diff Cup welded to Center Bridge) & Clevises
+bearing_housings = pipe(17.0, 14.0, 26.0) | rot(90, 0, 0)
+  | add(pipe(17.0, 14.0, 26.0) | rot(90, 0, 0), at=[
+      (0, -310.0, 0), (-181.0, 25.0, -62.0), (-181.0, -335.0, -62.0)
+    ])
+  | move(71.0, 155.0, 60.0)
+  # Stiffened Differential Bearing Tower (welded onto Center Bridge at Z=110..155)
+  | add(pipe(19.0, 14.0, 42.0), at=[(-10.0, 0.0, 134.0)])
+  | add(box(36.0, 6.0, 36.0), at=[
+      (-110.0, 198.0, -2.0), (-110.0, 162.0, -2.0),
+      (-110.0, -198.0, -2.0), (-110.0, -162.0, -2.0)
+    ])
+  | add(box(24.0, 24.0, 6.0), at=[
+      (71.0, 155.0, 174.0), (71.0, -155.0, 174.0),
+      (-10.0, 130.0, 174.0), (-10.0, -130.0, 174.0),
+      (-10.0, 130.0, 156.0), (-10.0, -130.0, 156.0)
+    ])
+  | mat("clevis_blue", color=(0.20, 0.55, 0.90), metallic=0.85, roughness=0.28)
+
+ball_bearings = pipe(14.0, 6.0, 22.0) | rot(90, 0, 0)
+  | add(pipe(14.0, 6.0, 22.0) | rot(90, 0, 0), at=[
+      (0, -310.0, 0), (-181.0, 25.0, -62.0), (-181.0, -335.0, -62.0)
+    ])
+  | move(71.0, 155.0, 60.0)
+  | add(pipe(14.0, 6.0, 24.0), at=[(-10.0, 0.0, 145.0)])
+  | add(pipe(11.0, 4.0, 10.0), at=[
+      (282.6, 230.0, 4.0), (282.6, -230.0, 4.0),
+      (-259.0, 230.0, 4.0), (-259.0, -230.0, 4.0)
+    ])
+  | mat("ball_bearing_gold", color=(0.95, 0.78, 0.15), metallic=0.95, roughness=0.15)
+
+pivot_bolts = cyl(6.0, 56.0, axis=y, at=[
+    (71.0, 155.0, 60.0), (71.0, -155.0, 60.0),
+    (-110.0, 180.0, -2.0), (-110.0, -180.0, -2.0)
+  ])
+  | add(cyl(6.0, 64.0, axis=z, at=[(-10.0, 0.0, 145.0)]))
+  | add(cyl(3.0, 26.0, axis=z, at=[
+      (-10.0, 130.0, 165.0), (-10.0, -130.0, 165.0),
+      (71.0, 155.0, 165.0),  (71.0, -155.0, 165.0)
+    ]))
+  | add(cyl(4.0, 28.0, axis=z, at=[
+      (282.6, 230.0, 10.0), (282.6, -230.0, 10.0),
+      (-259.0, 230.0, 10.0), (-259.0, -230.0, 10.0)
+    ]))
+  | mat("chrome_bolt", color=(0.92, 0.94, 0.98), metallic=0.98, roughness=0.10)
+
+wheels_ref = cyl(75.0, 100.0, axis=y, at=[
+    (282.6, 230.0, -98.0), (-3.7, 272.9, -98.0), (-259.0, 230.0, -98.0),
+    (282.6, -230.0, -98.0), (-3.7, -272.9, -98.0), (-259.0, -230.0, -98.0)
+  ])
+  | mat("wheel_rubber_ref", color=(0.15, 0.16, 0.18), roughness=0.85, alpha=0.30)
+
+weld_seams = sphere(9.0, at=[
+    (71.0, 145.0, 10.0), (71.0, 145.0, 110.0), (71.0, -145.0, 10.0), (71.0, -145.0, 110.0),
+    (89.0, 155.0, 57.0), (89.0, -155.0, 57.0), (71.0, 155.0, 82.0), (71.0, -155.0, 82.0),
+    (-93.0, 178.0, 3.0), (-93.0, -178.0, 3.0),
+    (-110.0, 206.0, 12.0), (-110.0, -206.0, 12.0),
+    (265.0, 224.0, 34.0), (265.0, -224.0, 34.0),
+    (-242.0, 226.0, 31.0), (-242.0, -226.0, 31.0),
+    (-3.7, 205.0, -97.9), (-3.7, -205.0, -97.9),
+    (71.0, 0.0, 110.0), (-140.0, 0.0, 110.0), (-10.0, 0.0, 120.0)
+  ])
+  | mat("weld_point_red", color=(0.95, 0.10, 0.10), metallic=0.2, roughness=0.4, emissive=(0.6, 0.0, 0.0), emissive_strength=0.4)

@@ -1,0 +1,89 @@
+units("mm")
+
+# =========================================================================
+# M.I.N.E.R.S. Welded Hollow Square Steel Tube Rover Body & Sheet Cladding
+# Tube profile: 20 x 20 mm hollow square steel rod (2.0 mm wall thickness)
+# Overall Spaceframe: 440 mm (L) x 290 mm (W) x 120 mm (H)
+# Red markers indicate every corner / T-joint requiring welding.
+# =========================================================================
+
+L = 440.0
+W = 290.0
+H = 120.0
+T = 20.0      # 20mm square tube outer width
+WALL = 2.0    # 2mm steel wall thickness
+HI = 16.0     # 16mm inner hollow bore
+
+hx = L / 2.0 - T / 2.0   # 210 mm
+hy = W / 2.0 - T / 2.0   # 135 mm
+z_bot = T / 2.0          # 10 mm
+z_top = H - T / 2.0      # 110 mm
+
+# Helper macro: Hollow Square Steel Tube along Z, X, or Y
+def sq_tube_z(h_len) = extrude2d(
+  [(-T/2, -T/2), (T/2, -T/2), (T/2, T/2), (-T/2, T/2)],
+  -h_len/2, h_len/2,
+  holes=[[(-HI/2, -HI/2), (HI/2, -HI/2), (HI/2, HI/2), (-HI/2, HI/2)]]
+)
+
+def sq_tube_x(h_len) = sq_tube_z(h_len) | rot(0, 90, 0)
+def sq_tube_y(h_len) = sq_tube_z(h_len) | rot(90, 0, 0)
+
+# 1. Base Cuboid Spaceframe (12 Hollow Square Steel Rods)
+# 4 Longitudinal Rails (X-axis)
+rails_long = sq_tube_x(L)
+  | add(sq_tube_x(L), at=[(-0.0, 2*hy, 0.0), (0.0, 0.0, z_top-z_bot), (0.0, 2*hy, z_top-z_bot)])
+  | move(0, -hy, z_bot)
+  | mat("raw_steel_tube", color=(0.56, 0.59, 0.64), metallic=0.88, roughness=0.32)
+
+# 4 Transverse Crossbars (Y-axis, fitting between longitudinal rails)
+_bar_y_len = W - 2*T + 0.4
+crossbars_end = sq_tube_y(_bar_y_len)
+  | add(sq_tube_y(_bar_y_len), at=[(2*hx, 0, 0), (0, 0, z_top-z_bot), (2*hx, 0, z_top-z_bot)])
+  | move(-hx, 0, z_bot)
+  | mat("raw_steel_tube", color=(0.56, 0.59, 0.64), metallic=0.88, roughness=0.32)
+
+# 4 Vertical Corner Posts (Z-axis, fitting between bottom and top rails)
+_post_z_len = H - 2*T + 0.4
+corner_posts = sq_tube_z(_post_z_len)
+  | add(sq_tube_z(_post_z_len), at=[(2*hx, 0, 0), (0, 2*hy, 0), (2*hx, 2*hy, 0)])
+  | move(-hx, -hy, H/2.0)
+  | mat("raw_steel_tube", color=(0.56, 0.59, 0.64), metallic=0.88, roughness=0.32)
+
+# 2. Internal Structural Ribs & Rocker-Bogie Mounts (using cuboid as base)
+# Mid-chassis crossbars at X = +71mm (Rocker Pivot Axis) and X = -140mm (Mast/Battery Bay)
+mid_crossbars = sq_tube_y(_bar_y_len)
+  | add(sq_tube_y(_bar_y_len), at=[(-211.0, 0, 0), (0, 0, z_top-z_bot), (-211.0, 0, z_top-z_bot)])
+  | move(71.0, 0, z_bot)
+  | mat("raw_steel_tube", color=(0.56, 0.59, 0.64), metallic=0.88, roughness=0.32)
+
+# Side vertical gusset posts at X = +71mm for Rocker-Bogie pivot load transfer
+mid_posts = sq_tube_z(_post_z_len)
+  | add(sq_tube_z(_post_z_len), at=[(0, 2*hy, 0), (-211.0, 0, 0), (-211.0, 2*hy, 0)])
+  | move(71.0, -hy, H/2.0)
+  | mat("raw_steel_tube", color=(0.56, 0.59, 0.64), metallic=0.88, roughness=0.32)
+
+# Rocker-Bogie Pivot Gusset Brackets (Left & Right at X = +71mm, Y = +/-155mm, Z = 60mm)
+rocker_mounts = box(40, 20, 40, at=[(71.0, hy + 15.0, 60.0), (71.0, -hy - 15.0, 60.0)])
+  | cut(cyl(6.0, 40.0, axis=y), at=[(71.0, hy + 15.0, 60.0), (71.0, -hy - 15.0, 60.0)])
+  | mat("steel_bracket", color=(0.45, 0.48, 0.54), metallic=0.90, roughness=0.28)
+
+# 3. RED WELD-POINT MARKERS (Every corner & structural T-joint to weld)
+# 8 main cuboid corners + 8 mid-rib top/bottom joints + 2 rocker mount welds
+_w_r = 14.5
+weld_corners = sphere(_w_r)
+  | add(sphere(_w_r), at=[
+      (2*hx, 0, 0), (0, 2*hy, 0), (2*hx, 2*hy, 0),
+      (0, 0, z_top-z_bot), (2*hx, 0, z_top-z_bot), (0, 2*hy, z_top-z_bot), (2*hx, 2*hy, z_top-z_bot)
+    ])
+  | move(-hx, -hy, z_bot)
+  | mat("weld_point_red", color=(0.95, 0.10, 0.10), metallic=0.2, roughness=0.4, emissive=(0.6, 0.0, 0.0), emissive_strength=0.4)
+
+weld_joints = sphere(13.0)
+  | add(sphere(13.0), at=[
+      (0, 2*hy, 0), (0, 0, z_top-z_bot), (0, 2*hy, z_top-z_bot),
+      (-211.0, 0, 0), (-211.0, 2*hy, 0), (-211.0, 0, z_top-z_bot), (-211.0, 2*hy, z_top-z_bot),
+      (0, -4.0, 50.0), (0, 2*hy + 4.0, 50.0)
+    ])
+  | move(71.0, -hy, z_bot)
+  | mat("weld_point_red", color=(0.95, 0.10, 0.10), metallic=0.2, roughness=0.4, emissive=(0.6, 0.0, 0.0), emissive_strength=0.4)

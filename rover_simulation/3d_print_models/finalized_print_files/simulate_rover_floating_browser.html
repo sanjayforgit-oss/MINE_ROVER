@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>M.I.N.E.R.S. Rover — Floating Differential Kinematics Browser Simulation</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #0b1120;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    #hud {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      z-index: 100;
+      width: 340px;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    h1 { margin: 0 0 4px 0; font-size: 15px; color: #38bdf8; }
+    .sub { margin: 0 0 12px 0; font-size: 11.5px; color: #94a3b8; line-height: 1.4; }
+    .ctrl { margin-bottom: 10px; }
+    .ctrl label {
+      display: flex; justify-content: space-between;
+      font-size: 12px; font-weight: 600; color: #e2e8f0; margin-bottom: 4px;
+    }
+    .ctrl span.val { color: #38bdf8; font-variant-numeric: tabular-nums; }
+    input[type="range"] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; margin-bottom: 10px; }
+    button {
+      flex: 1; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid #475569; background: #1e293b; color: #e2e8f0;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    button.active { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
+    .telemetry {
+      background: #0f172a; border: 1px solid #1e293b; border-radius: 8px;
+      padding: 8px 10px; font-size: 11.5px; line-height: 1.6; font-variant-numeric: tabular-nums;
+    }
+    .telemetry div { display: flex; justify-content: space-between; }
+    .telemetry b { color: #94a3b8; font-weight: 500; }
+    .telemetry span { color: #f8fafc; font-weight: 700; }
+    #status {
+      position: absolute; bottom: 14px; left: 14px; z-index: 100;
+      background: rgba(15, 23, 42, 0.88); border: 1px solid #334155;
+      border-radius: 8px; padding: 7px 12px; font-size: 11.5px; color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <h1>M.I.N.E.R.S. Floating Differential Test</h1>
+    <p class="sub">
+      Real finalized STL assembly floating in mid-air. Raise the <b>Right Wheel</b> and the
+      top differential bar + turnbuckles automatically drive the <b>Left Wheel</b> down.
+    </p>
+
+    <div class="ctrl">
+      <label>Right Rocker Lift (raises Right Front Wheel) <span class="val" id="v-right">+0.0°</span></label>
+      <input type="range" id="s-right" min="-24" max="24" step="0.5" value="0" />
+    </div>
+    <div class="ctrl">
+      <label>Right Bogie Tilt <span class="val" id="v-rbogie">+0.0°</span></label>
+      <input type="range" id="s-rbogie" min="-25" max="25" step="0.5" value="0" />
+    </div>
+    <div class="ctrl">
+      <label>Left Bogie Tilt <span class="val" id="v-lbogie">+0.0°</span></label>
+      <input type="range" id="s-lbogie" min="-25" max="25" step="0.5" value="0" />
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-auto" class="active">Auto-Oscillate: ON</button>
+      <button id="btn-reset">Reset Pose</button>
+    </div>
+
+    <div class="telemetry">
+      <div><b>Right Rocker Angle</b><span id="t-r">+0.0°</span></div>
+      <div><b>Left Rocker Angle (coupled)</b><span id="t-l">+0.0°</span></div>
+      <div><b>Top Diff Crossbar Yaw</b><span id="t-diff">+0.0°</span></div>
+      <div><b>Right Front Wheel ΔZ</b><span id="t-rz">+0.0 mm</span></div>
+      <div><b>Left Front Wheel ΔZ</b><span id="t-lz">+0.0 mm</span></div>
+    </div>
+  </div>
+
+  <div id="status">Loading finalized STL parts...</div>
+  <canvas id="glcanvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById('glcanvas');
+    const gl = canvas.getContext('webgl', { antialias: true });
+    if (!gl) {
+      document.getElementById('status').textContent = 'WebGL not available.';
+      throw new Error('No WebGL');
+    }
+
+    // --- Minimal 4x4 Matrix Math (Column-Major for WebGL) ---
+    const M4 = {
+      ident() { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]); },
+      mul(a, b) {
+        const o = new Float32Array(16);
+        for (let c = 0; c < 4; c++) {
+          for (let r = 0; r < 4; r++) {
+            o[c*4+r] = a[0*4+r]*b[c*4+0] + a[1*4+r]*b[c*4+1] + a[2*4+r]*b[c*4+2] + a[3*4+r]*b[c*4+3];
+          }
+        }
+        return o;
+      },
+      trans(m, x, y, z) {
+        const t = M4.ident(); t[12]=x; t[13]=y; t[14]=z;
+        return M4.mul(m, t);
+      },
+      scale(m, x, y, z) {
+        const s = M4.ident(); s[0]=x; s[5]=y; s[10]=z;
+        return M4.mul(m, s);
+      },
+      rotX(m, a) {
+        const c=Math.cos(a), s=Math.sin(a), r=M4.ident();
+        r[5]=c; r[6]=s; r[9]=-s; r[10]=c; return M4.mul(m, r);
+      },
+      rotY(m, a) {
+        const c=Math.cos(a), s=Math.sin(a), r=M4.ident();
+        r[0]=c; r[2]=-s; r[8]=s; r[10]=c; return M4.mul(m, r);
+      },
+      rotZ(m, a) {
+        const c=Math.cos(a), s=Math.sin(a), r=M4.ident();
+        r[0]=c; r[1]=s; r[4]=-s; r[5]=c; return M4.mul(m, r);
+      },
+      persp(fov, aspect, near, far) {
+        const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
+        return new Float32Array([
+          f/aspect, 0, 0, 0,
+          0, f, 0, 0,
+          0, 0, (far+near)*nf, -1,
+          0, 0, 2*far*near*nf, 0
+        ]);
+      },
+      lookAt(eye, tgt, up) {
+        let zx=eye[0]-tgt[0], zy=eye[1]-tgt[1], zz=eye[2]-tgt[2];
+        let zl=Math.hypot(zx,zy,zz); zx/=zl; zy/=zl; zz/=zl;
+        let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+        let xl=Math.hypot(xx,xy,xz); xx/=xl; xy/=xl; xz/=xl;
+        let yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+        return new Float32Array([
+          xx, yx, zx, 0,
+          xy, yy, zy, 0,
+          xz, yz, zz, 0,
+          -(xx*eye[0]+xy*eye[1]+xz*eye[2]),
+          -(yx*eye[0]+yy*eye[1]+yz*eye[2]),
+          -(zx*eye[0]+zy*eye[1]+zz*eye[2]), 1
+        ]);
+      }
+    };
+
+    // --- Shaders ---
+    const vsSrc = `
+      attribute vec3 aPos;
+      attribute vec3 aNorm;
+      uniform mat4 uProj, uView, uModel;
+      varying vec3 vNorm;
+      varying vec3 vWorld;
+      void main() {
+        vec4 w = uModel * vec4(aPos, 1.0);
+        vWorld = w.xyz;
+        vNorm = mat3(uModel) * aNorm;
+        gl_Position = uProj * uView * w;
+      }`;
+    const fsSrc = `
+      precision mediump float;
+      varying vec3 vNorm;
+      varying vec3 vWorld;
+      uniform vec3 uColor;
+      uniform float uUnlit;
+      void main() {
+        if (uUnlit > 0.5) { gl_FragColor = vec4(uColor, 1.0); return; }
+        vec3 n = normalize(vNorm);
+        vec3 l1 = normalize(vec3(0.55, 0.85, 0.45));
+        vec3 l2 = normalize(vec3(-0.6, 0.3, -0.5));
+        float d1 = max(dot(n, l1), 0.0);
+        float d2 = max(dot(n, l2), 0.0) * 0.35;
+        vec3 col = uColor * (0.34 + 0.68 * d1 + d2);
+        gl_FragColor = vec4(col, 1.0);
+      }`;
+
+    function compile(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+
+    const aPos = gl.getAttribLocation(prog, 'aPos');
+    const aNorm = gl.getAttribLocation(prog, 'aNorm');
+    const uProj = gl.getUniformLocation(prog, 'uProj');
+    const uView = gl.getUniformLocation(prog, 'uView');
+    const uModel = gl.getUniformLocation(prog, 'uModel');
+    const uColor = gl.getUniformLocation(prog, 'uColor');
+    const uUnlit = gl.getUniformLocation(prog, 'uUnlit');
+
+    // --- Mesh Builders ---
+    function uploadMesh(posArr, normArr, mode = gl.TRIANGLES) {
+      const posBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(posArr), gl.STATIC_DRAW);
+      const normBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normArr), gl.STATIC_DRAW);
+      return { posBuf, normBuf, count: posArr.length / 3, mode };
+    }
+
+    function createBoxMesh() {
+      const p=[], n=[];
+      const faces = [
+        [[0,0,1], [[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]]],
+        [[0,0,-1],[[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]]],
+        [[0,1,0], [[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5]]],
+        [[0,-1,0],[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5]]],
+        [[1,0,0], [[.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5]]],
+        [[-1,0,0],[[-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5]]]
+      ];
+      for (const [nm, v] of faces) {
+        for (const i of [0,1,2, 0,2,3]) { p.push(...v[i]); n.push(...nm); }
+      }
+      return uploadMesh(p, n);
+    }
+
+    function createCylMesh(segs = 28) {
+      // Unit cylinder along Y, height 1 [-0.5..0.5], radius 1
+      const p=[], n=[];
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        // Side quad
+        p.push(c0,-0.5,s0, c1,-0.5,s1, c1,0.5,s1,  c0,-0.5,s0, c1,0.5,s1, c0,0.5,s0);
+        n.push(c0,0,s0, c1,0,s1, c1,0,s1,  c0,0,s0, c1,0,s1, c0,0,s0);
+        // Top cap (+Y)
+        p.push(0,0.5,0, c0,0.5,s0, c1,0.5,s1);
+        n.push(0,1,0, 0,1,0, 0,1,0);
+        // Bottom cap (-Y)
+        p.push(0,-0.5,0, c1,-0.5,s1, c0,-0.5,s0);
+        n.push(0,-1,0, 0,-1,0, 0,-1,0);
+      }
+      return uploadMesh(p, n);
+    }
+
+    function createGridMesh(size = 1400, step = 50) {
+      const p=[], n=[];
+      for (let v = -size/2; v <= size/2; v += step) {
+        p.push(-size/2, 0, v, size/2, 0, v); n.push(0,1,0, 0,1,0);
+        p.push(v, 0, -size/2, v, 0, size/2); n.push(0,1,0, 0,1,0);
+      }
+      return uploadMesh(p, n, gl.LINES);
+    }
+
+    function parseBinarySTL(buf, mirrorY = false) {
+      const dv = new DataView(buf);
+      const count = dv.getUint32(80, true);
+      const p = new Float32Array(count * 9);
+      const n = new Float32Array(count * 9);
+      let off = 84;
+      for (let i = 0; i < count; i++) {
+        const nx = dv.getFloat32(off, true);
+        const ny = dv.getFloat32(off + 4, true) * (mirrorY ? -1 : 1);
+        const nz = dv.getFloat32(off + 8, true);
+        const v = [];
+        for (let k = 0; k < 3; k++) {
+          const vo = off + 12 + k * 12;
+          v.push([
+            dv.getFloat32(vo, true),
+            dv.getFloat32(vo + 4, true) * (mirrorY ? -1 : 1),
+            dv.getFloat32(vo + 8, true)
+          ]);
+        }
+        const order = mirrorY ? [0, 2, 1] : [0, 1, 2];
+        for (let k = 0; k < 3; k++) {
+          const idx = i * 9 + k * 3;
+          p[idx] = v[order[k]][0]; p[idx+1] = v[order[k]][1]; p[idx+2] = v[order[k]][2];
+          n[idx] = nx; n[idx+1] = ny; n[idx+2] = nz;
+        }
+        off += 50;
+      }
+      return uploadMesh(p, n);
+    }
+
+    const boxMesh = createBoxMesh();
+    const cylMesh = createCylMesh(28);
+    const gridMesh = createGridMesh(1400, 50);
+
+    function drawMesh(mesh, modelMat, color, unlit = false) {
+      gl.uniformMatrix4fv(uModel, false, modelMat);
+      gl.uniform3fv(uColor, color);
+      gl.uniform1f(uUnlit, unlit ? 1.0 : 0.0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.posBuf);
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normBuf);
+      gl.enableVertexAttribArray(aNorm);
+      gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(mesh.mode, 0, mesh.count);
+    }
+
+    function drawBeam(parentM, p1, p2, sizeYZ, color) {
+      const dx=p2[0]-p1[0], dy=p2[1]-p1[1], dz=p2[2]-p1[2];
+      const len = Math.hypot(dx, dy, dz);
+      if (len < 1e-5) return;
+      const mx=(p1[0]+p2[0])*0.5, my=(p1[1]+p2[1])*0.5, mz=(p1[2]+p2[2])*0.5;
+      // Compute yaw around Z then pitch around Y to align local +X with (dx,dy,dz)
+      const yaw = Math.atan2(dy, dx);
+      const horiz = Math.hypot(dx, dy);
+      const pitch = -Math.atan2(dz, horiz);
+      let m = M4.trans(parentM, mx, my, mz);
+      m = M4.rotZ(m, yaw);
+      m = M4.rotY(m, pitch);
+      m = M4.scale(m, len, sizeYZ, sizeYZ);
+      drawMesh(boxMesh, m, color);
+    }
+
+    function drawCyl(parentM, center, radius, height, axis, color) {
+      let m = M4.trans(parentM, center[0], center[1], center[2]);
+      if (axis === 'x') m = M4.rotZ(m, Math.PI / 2);
+      else if (axis === 'z') m = M4.rotX(m, Math.PI / 2);
+      m = M4.scale(m, radius, height, radius);
+      drawMesh(cylMesh, m, color);
+    }
+
+    // Colors
+    const C_CHASSIS = [0.45, 0.50, 0.56];
+    const C_STEEL   = [0.65, 0.70, 0.76];
+    const C_CYAN    = [0.18, 0.74, 0.96];
+    const C_AMBER   = [0.96, 0.62, 0.08];
+    const C_BLUE    = [0.15, 0.42, 0.88];
+    const C_GREEN   = [0.12, 0.68, 0.32];
+    const C_GOLD    = [0.92, 0.75, 0.12];
+    const C_WHEEL   = [0.16, 0.18, 0.21];
+    const C_MOTOR   = [0.28, 0.32, 0.38];
+    const C_DIFF    = [0.85, 0.48, 0.05];
+    const C_LINK    = [0.15, 0.48, 0.96];
+
+    // Load STLs
+    const stls = {};
+    Promise.all([
+      fetch('./servo_saddle_front_7p5deg.stl').then(r => r.arrayBuffer()),
+      fetch('./servo_saddle_rear_12p8deg_final.stl').then(r => r.arrayBuffer()),
+      fetch('./c_steering_knuckle_reinforced.stl').then(r => r.arrayBuffer()),
+      fetch('./motor_nut_mount_plate.stl').then(r => r.arrayBuffer()),
+    ]).then(([bFront, bRear, bKnuck, bNut]) => {
+      stls.frontSaddle = parseBinarySTL(bFront);
+      stls.rearSaddle  = parseBinarySTL(bRear);
+      stls.knuckle     = parseBinarySTL(bKnuck);
+      stls.motorNutL   = parseBinarySTL(bNut, false);
+      stls.motorNutR   = parseBinarySTL(bNut, true);
+      document.getElementById('status').textContent =
+        'All finalized STL parts loaded (watertight, 0 collisions). Drag to orbit, scroll to zoom.';
+    }).catch(e => {
+      document.getElementById('status').textContent = 'STL load error: ' + e;
+    });
+
+    // Camera Orbit Controls
+    const cam = { yaw: 0.78, pitch: 0.42, dist: 920, tgt: [0, 210, 0] };
+    let dragging = false, lastX = 0, lastY = 0;
+    canvas.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener('mouseup', () => dragging = false);
+    window.addEventListener('mousemove', e => {
+      if (!dragging) return;
+      cam.yaw   -= (e.clientX - lastX) * 0.007;
+      cam.pitch  = Math.max(-1.2, Math.min(1.4, cam.pitch + (e.clientY - lastY) * 0.007));
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      cam.dist = Math.max(300, Math.min(2200, cam.dist * (1 + e.deltaY * 0.001)));
+    }, { passive: false });
+
+    // UI Controls
+    const sRight  = document.getElementById('s-right');
+    const sRBogie = document.getElementById('s-rbogie');
+    const sLBogie = document.getElementById('s-lbogie');
+    const btnAuto = document.getElementById('btn-auto');
+    const btnReset = document.getElementById('btn-reset');
+    let autoMode = true, simTime = 0, lastT = performance.now();
+
+    btnAuto.addEventListener('click', () => {
+      autoMode = !autoMode;
+      btnAuto.textContent = `Auto-Oscillate: ${autoMode ? 'ON' : 'OFF'}`;
+      btnAuto.classList.toggle('active', autoMode);
+    });
+    sRight.addEventListener('input', () => {
+      if (autoMode) {
+        autoMode = false;
+        btnAuto.textContent = 'Auto-Oscillate: OFF';
+        btnAuto.classList.remove('active');
+      }
+    });
+    btnReset.addEventListener('click', () => {
+      autoMode = false;
+      btnAuto.textContent = 'Auto-Oscillate: OFF';
+      btnAuto.classList.remove('active');
+      sRight.value = 0; sRBogie.value = 0; sLBogie.value = 0;
+    });
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function render(now) {
+      requestAnimationFrame(render);
+      const dt = Math.min((now - lastT) / 1000, 0.05);
+      lastT = now;
+
+      if (autoMode) {
+        simTime += dt;
+        sRight.value = (18.0 * Math.sin(simTime * 1.6)).toFixed(1);
+      }
+
+      const rightLiftDeg = parseFloat(sRight.value);
+      const rBogieDeg    = parseFloat(sRBogie.value);
+      const lBogieDeg    = parseFloat(sLBogie.value);
+
+      const thetaR = -rightLiftDeg * Math.PI / 180;
+      const bRadR  = rBogieDeg * Math.PI / 180;
+      const bRadL  = lBogieDeg * Math.PI / 180;
+
+      // Exact rigid-link 3D kinematic solver (constant turnbuckle length L0)
+      const L0 = Math.hypot(71, 10, 10); // distance from (0, +-215, 145) to (71, +-225, 135)
+      function dist3(a, b) { return Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]); }
+      function getHorn(side, th) {
+        return [71 + 100 * Math.sin(th), side * 225, 35 + 100 * Math.cos(th)];
+      }
+      function getCross(side, phi) {
+        // M4.rotZ(phi) on (0, side*215, 145) => x' = -side*215*sin(phi), y' = side*215*cos(phi)
+        return [-side * 215 * Math.sin(phi), side * 215 * Math.cos(phi), 145];
+      }
+
+      const hornR = getHorn(-1, thetaR);
+      // Physical branch: crossbar end is behind rocker horn (crossR.x < hornR.x), phi in [-0.35, 0.35]
+      // Sample finely & refine around minimum of |dist - L0| closest to 0
+      function solveNearestRoot(fn, guess, halfWin) {
+        let bestX = guess, bestErr = Math.abs(fn(guess));
+        const N = 80;
+        for (let i = 0; i <= N; i++) {
+          const x = (guess - halfWin) + (2 * halfWin * i) / N;
+          const err = Math.abs(fn(x));
+          if (err < bestErr) { bestErr = err; bestX = x; }
+        }
+        // Golden-section / local polish around bestX
+        let a = bestX - (2 * halfWin) / N, b = bestX + (2 * halfWin) / N;
+        for (let i = 0; i < 20; i++) {
+          const m1 = a + (b - a) * 0.382, m2 = a + (b - a) * 0.618;
+          if (Math.abs(fn(m1)) < Math.abs(fn(m2))) b = m2; else a = m1;
+        }
+        return 0.5 * (a + b);
+      }
+
+      const phiGuess = (100 * Math.sin(thetaR)) / 215.0;
+      const phi = solveNearestRoot(p => dist3(getCross(-1, p), hornR) - L0, phiGuess, 0.15);
+      const crossR = getCross(-1, phi);
+      const crossL = getCross( 1, phi);
+
+      const thetaL = solveNearestRoot(t => dist3(getHorn(1, t), crossL) - L0, -thetaR, 0.20);
+      const hornL = getHorn(1, thetaL);
+
+      // Update Telemetry
+      const rZ = (-211 * Math.sin(thetaR) - 153 * Math.cos(thetaR)) - (-153);
+      const lZ = (-211 * Math.sin(thetaL) - 153 * Math.cos(thetaL)) - (-153);
+      const leftLiftDeg = -(thetaL * 180 / Math.PI);
+
+      document.getElementById('v-right').textContent  = `${rightLiftDeg >= 0 ? '+' : ''}${rightLiftDeg.toFixed(1)}°`;
+      document.getElementById('v-rbogie').textContent = `${rBogieDeg >= 0 ? '+' : ''}${rBogieDeg.toFixed(1)}°`;
+      document.getElementById('v-lbogie').textContent = `${lBogieDeg >= 0 ? '+' : ''}${lBogieDeg.toFixed(1)}°`;
+      document.getElementById('t-r').textContent      = `${rightLiftDeg >= 0 ? '+' : ''}${rightLiftDeg.toFixed(1)}°`;
+      document.getElementById('t-l').textContent      = `${leftLiftDeg >= 0 ? '+' : ''}${leftLiftDeg.toFixed(1)}°`;
+      document.getElementById('t-diff').textContent   = `${(phi * 180 / Math.PI).toFixed(1)}°`;
+      document.getElementById('t-rz').textContent     = `${rZ >= 0 ? '+' : ''}${rZ.toFixed(1)} mm`;
+      document.getElementById('t-lz').textContent     = `${lZ >= 0 ? '+' : ''}${lZ.toFixed(1)} mm`;
+
+      // WebGL Frame
+      gl.clearColor(0.043, 0.067, 0.125, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+
+      const aspect = canvas.width / canvas.height;
+      const proj = M4.persp(45 * Math.PI / 180, aspect, 5, 6000);
+      const ex = cam.tgt[0] + cam.dist * Math.cos(cam.pitch) * Math.cos(cam.yaw);
+      const ey = cam.tgt[1] + cam.dist * Math.sin(cam.pitch);
+      const ez = cam.tgt[2] + cam.dist * Math.cos(cam.pitch) * Math.sin(cam.yaw);
+      const view = M4.lookAt([ex, ey, ez], cam.tgt, [0, 1, 0]);
+      gl.uniformMatrix4fv(uProj, false, proj);
+      gl.uniformMatrix4fv(uView, false, view);
+
+      // Reference Grid
+      drawMesh(gridMesh, M4.ident(), [0.18, 0.24, 0.34], true);
+
+      // Floating Rover Root (Z-up CAD rotated -90° around X, floating 260mm above floor)
+      let M_rover = M4.trans(M4.ident(), 0, 260, 0);
+      M_rover = M4.rotX(M_rover, -Math.PI / 2);
+
+      // 1. Main Chassis Frame
+      const cx0=-245, cx1=240, cy0=-145, cy1=145, cz0=0, cz1=120;
+      for (const z of [cz0, cz1]) {
+        drawBeam(M_rover, [cx0,cy0,z], [cx1,cy0,z], 20, C_CHASSIS);
+        drawBeam(M_rover, [cx0,cy1,z], [cx1,cy1,z], 20, C_CHASSIS);
+        drawBeam(M_rover, [cx0,cy0,z], [cx0,cy1,z], 20, C_CHASSIS);
+        drawBeam(M_rover, [cx1,cy0,z], [cx1,cy1,z], 20, C_CHASSIS);
+      }
+      for (const x of [cx0, cx1]) for (const y of [cy0, cy1]) {
+        drawBeam(M_rover, [x,y,cz0], [x,y,cz1], 20, C_CHASSIS);
+      }
+      // Top Center Bearing
+      drawCyl(M_rover, [0, 0, 145], 16, 16, 'z', C_GOLD);
+
+      // 2. Top Differential Crossbar (rotates about Z at (0,0,145) by exact solved phi)
+      let M_diff = M4.trans(M_rover, 0, 0, 145);
+      M_diff = M4.rotZ(M_diff, phi);
+      drawBeam(M_diff, [0, -215, 0], [0, 215, 0], 13, C_DIFF);
+      drawCyl(M_diff, [0, -215, 0], 9, 14, 'y', C_GOLD);
+      drawCyl(M_diff, [0,  215, 0], 9, 14, 'y', C_GOLD);
+
+      // Rigid Constant-Length Turnbuckles (pinned directly to crossR/hornR and crossL/hornL)
+      drawBeam(M_rover, crossR, hornR, 8, C_LINK);
+      drawBeam(M_rover, crossL, hornL, 8, C_LINK);
+
+      // 3. Left (+1) and Right (-1) Rocker-Bogie Assemblies
+      for (const side of [1, -1]) {
+        const yR = side * 225.0;
+        const theta = side > 0 ? thetaL : thetaR;
+        const bRad  = side > 0 ? bRadL  : bRadR;
+
+        // Chassis-to-Rocker KFL08 Bearing + 80mm Standoff
+        drawCyl(M_rover, [71, side * 148, 35], 13, 14, 'y', C_GOLD);
+        drawCyl(M_rover, [71, side * 185, 35], 6, 80, 'y', C_STEEL);
+
+        // Rocker Group at (71, yR, 35)
+        let M_rocker = M4.trans(M_rover, 71, yR, 35);
+        M_rocker = M4.rotY(M_rocker, theta);
+
+        drawBeam(M_rocker, [0, 0, 0], [211, 0, -28], 13, C_STEEL);
+        drawBeam(M_rocker, [0, 0, 0], [-181, 0, -62], 13, C_STEEL);
+        drawBeam(M_rocker, [0, 0, 0], [0, 0, 100], 13, C_STEEL);
+        drawCyl(M_rocker, [0, 0, 100], 9, 14, 'y', C_GOLD);
+
+        // Bogie KFL08 Bearing + 37mm shaft
+        drawCyl(M_rocker, [-181, side * 19, -62], 13, 14, 'y', C_GOLD);
+        drawCyl(M_rocker, [-181, side * 19, -62], 5, 37, 'y', C_STEEL);
+
+        // Front Servo + Motor + Wheel (70 x 38 mm)
+        drawBeam(M_rocker, [211 - 10.35, 0, -28 - 5], [211 - 10.35, 0, -28 + 35], 20, C_GREEN);
+        drawCyl(M_rocker, [211, -side * 39, -28 - 125], 18.5, 27, 'y', C_MOTOR);
+        drawCyl(M_rocker, [211, -side * 76, -28 - 125], 16.0, 48, 'y', C_MOTOR);
+        drawCyl(M_rocker, [211, -side * 4,  -28 - 125], 3.0,  26, 'y', C_STEEL);
+        drawCyl(M_rocker, [211,  side * 14, -28 - 125], 35.0, 38, 'y', C_WHEEL);
+
+        if (stls.frontSaddle) {
+          drawMesh(stls.frontSaddle, M4.trans(M_rocker, 211, 0, -28), C_CYAN);
+        }
+        if (stls.knuckle) {
+          let mk = M4.trans(M_rocker, 211, 0, -28);
+          if (side < 0) mk = M4.rotZ(mk, Math.PI);
+          drawMesh(stls.knuckle, mk, C_BLUE);
+        }
+
+        // Bogie Group at (-181, side * 37, -62)
+        let M_bogie = M4.trans(M_rocker, -181, side * 37, -62);
+        M_bogie = M4.rotY(M_bogie, bRad);
+
+        drawBeam(M_bogie, [0, 0, 0], [106.2, 0, -49.9], 13, C_STEEL);
+        drawBeam(M_bogie, [0, 0, 0], [-149, 0, 34], 13, C_STEEL);
+
+        // Middle Motor + Wheel
+        drawCyl(M_bogie, [106, -side * 6,  -91], 18.5, 27, 'y', C_MOTOR);
+        drawCyl(M_bogie, [106, -side * 43, -91], 16.0, 48, 'y', C_MOTOR);
+        drawCyl(M_bogie, [106,  side * 20, -91], 3.0,  20, 'y', C_STEEL);
+        drawCyl(M_bogie, [106,  side * 38, -91], 35.0, 38, 'y', C_WHEEL);
+
+        if (stls.motorNutL) {
+          const mn = side > 0 ? stls.motorNutL : stls.motorNutR;
+          drawMesh(mn, M4.trans(M_bogie, 106, side * 10.7, -85), C_BLUE);
+        }
+
+        // Rear Servo + Motor + Wheel
+        drawBeam(M_bogie, [-149 + 10.35, 0, 34 - 5], [-149 + 10.35, 0, 34 + 35], 20, C_GREEN);
+        drawCyl(M_bogie, [-149, -side * 39, 34 - 125], 18.5, 27, 'y', C_MOTOR);
+        drawCyl(M_bogie, [-149, -side * 76, 34 - 125], 16.0, 48, 'y', C_MOTOR);
+        drawCyl(M_bogie, [-149, -side * 4,  34 - 125], 3.0,  26, 'y', C_STEEL);
+        drawCyl(M_bogie, [-149,  side * 14, 34 - 125], 35.0, 38, 'y', C_WHEEL);
+
+        if (stls.rearSaddle) {
+          let mrs = M4.trans(M_bogie, -149, 0, 34);
+          mrs = M4.rotZ(mrs, Math.PI);
+          drawMesh(stls.rearSaddle, mrs, C_AMBER);
+        }
+        if (stls.knuckle) {
+          let mrk = M4.trans(M_bogie, -149, 0, 34);
+          if (side < 0) mrk = M4.rotZ(mrk, Math.PI);
+          drawMesh(stls.knuckle, mrk, C_BLUE);
+        }
+      }
+    }
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

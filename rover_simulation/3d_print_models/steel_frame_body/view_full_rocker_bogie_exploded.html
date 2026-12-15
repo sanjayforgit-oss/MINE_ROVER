@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>M.I.N.E.R.S. - Full Rocker-Bogie System Exploded View</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #0b1120; color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden; user-select: none;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    #header {
+      position: absolute; top: 14px; left: 14px; z-index: 100;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px);
+      padding: 13px 18px; border-radius: 10px; border: 1px solid #334155; max-width: 380px;
+    }
+    h2 { margin: 0 0 6px 0; font-size: 16px; color: #38bdf8; }
+    p { margin: 3px 0; font-size: 12px; color: #94a3b8; line-height: 1.4; }
+    #legend {
+      position: absolute; top: 14px; right: 14px; z-index: 100;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px);
+      padding: 13px 16px; border-radius: 10px; border: 1px solid #334155; width: 310px;
+    }
+    .panel-title {
+      font-size: 11px; font-weight: 700; color: #cbd5e1; text-transform: uppercase;
+      letter-spacing: 0.8px; border-bottom: 1px solid #334155; padding-bottom: 6px; margin-bottom: 8px;
+    }
+    .item { font-size: 11.5px; margin-bottom: 5px; color: #cbd5e1; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    #controls {
+      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 100;
+      background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(8px);
+      padding: 11px 20px; border-radius: 12px; border: 1px solid #38bdf8;
+      display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+      flex-wrap: wrap; justify-content: center;
+    }
+    .btn {
+      background: #0284c7; color: white; border: none; padding: 7px 13px;
+      border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: #0369a1; }
+    .btn-outline { background: transparent; border: 1px solid #475569; color: #cbd5e1; }
+    .btn-outline:hover { background: #1e293b; }
+    input[type=range] { width: 200px; accent-color: #fde047; cursor: pointer; }
+    #pct-disp { font-family: monospace; font-size: 13px; color: #fde047; width: 42px; font-weight: 700; }
+    #hint {
+      position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%);
+      font-size: 11px; color: #64748b; pointer-events: none; z-index: 90;
+    }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <h2>Entire Rocker-Bogie System (Exploded View)</h2>
+    <p>Slide <b>RIGHT</b> to disassemble the full 6-wheel suspension: differential crossbar, turnbuckles, L/R rockers &amp; bogies, 608ZZ pivot bearings, 4× MG996R 4WS servos, L-knuckles, 6× bulkhead-nut plates, 6× 12V 150RPM motors, hex nuts, and 150mm wheels.</p>
+    <p style="color:#fde047;">Yellow dashed lines show exact assembly axes.</p>
+  </div>
+
+  <div id="legend">
+    <div class="panel-title">Full Suspension Assembly Key</div>
+    <div class="item"><span class="dot" style="background:#64748b; border-radius:2px;"></span><b>Steel Body Frame (440×250×80mm)</b></div>
+    <div class="item"><span class="dot" style="background:#d97706; border-radius:2px;"></span><b>Top Differential Crossbar + Turnbuckles</b></div>
+    <div class="item"><span class="dot" style="background:#94a3b8; border-radius:2px;"></span><b>L/R Rocker &amp; Bogie Arms (20×20mm Steel)</b></div>
+    <div class="item"><span class="dot" style="background:#eab308;"></span><b>608ZZ Pivot &amp; Kingpin Bearings + M8 Bolts</b></div>
+    <div class="item"><span class="dot" style="background:#22c55e;"></span><b>4× MG996R 4WS Steering Servos</b> (FL, FR, RL, RR)</div>
+    <div class="item"><span class="dot" style="background:#3b82f6; border-radius:2px;"></span><b>4× L-Knuckles + 6× Bulkhead-Nut Plates</b></div>
+    <div class="item"><span class="dot" style="background:#475569;"></span><b>6× REES52 12V Motors + Hex Nuts + 6mm Couplers</b></div>
+    <div class="item"><span class="dot" style="background:#fb923c;"></span><b>6× 150mm Rover Wheels</b></div>
+  </div>
+
+  <div id="hint">Left-drag: Rotate 3D | Right-drag (or Shift+drag): Pan | Scroll: Zoom</div>
+
+  <div id="controls">
+    <button class="btn" onclick="setTarget(0)">Assemble (0%)</button>
+    <input type="range" id="explodeSlider" min="0" max="100" value="55" step="1">
+    <span id="pct-disp">55%</span>
+    <button class="btn" onclick="setTarget(100)">Explode (100%)</button>
+    <button class="btn btn-outline" onclick="toggleBody()">Toggle Body Frame</button>
+    <button class="btn btn-outline" onclick="toggleLabels()">Toggle Labels</button>
+    <button class="btn btn-outline" onclick="resetView()">Reset View</button>
+  </div>
+
+  <canvas id="scene"></canvas>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+
+    let W = 0, H = 0, DPR = 1;
+    function resize() {
+      DPR = window.devicePixelRatio || 1;
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * DPR; canvas.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const cam = { yaw: 0.68, pitch: 0.34, dist: 1050, target: [0, 0, 0] };
+    function resetView() { cam.yaw = 0.68; cam.pitch = 0.34; cam.dist = 1050; cam.target = [0, 0, 0]; }
+
+    let dragMode = null, lastX = 0, lastY = 0;
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('mousedown', e => {
+      dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { dragMode = null; });
+    window.addEventListener('mousemove', e => {
+      if (!dragMode) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      if (dragMode === 'orbit') {
+        cam.yaw -= dx * 0.008;
+        cam.pitch = Math.max(-1.45, Math.min(1.45, cam.pitch + dy * 0.008));
+      } else {
+        const scale = cam.dist * 0.0014;
+        const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+        cam.target[0] -= (cy * dx) * scale;
+        cam.target[2] += (sy * dx) * scale;
+        cam.target[1] += dy * scale;
+      }
+    });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      cam.dist = Math.max(280, Math.min(2400, cam.dist * (1 + e.deltaY * 0.001)));
+    }, { passive: false });
+
+    const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; };
+
+    const light1 = norm([0.5, 0.85, 0.65]);
+    const light2 = norm([-0.6, -0.3, -0.5]);
+    function shadeColor(rgb, n, alpha = 1) {
+      const d1 = Math.max(0, dot(n, light1));
+      const d2 = Math.max(0, dot(n, light2));
+      const f = Math.min(1.18, 0.34 + 0.68 * d1 + 0.22 * d2);
+      const r = Math.min(255, Math.round(rgb[0] * f));
+      const g = Math.min(255, Math.round(rgb[1] * f));
+      const b = Math.min(255, Math.round(rgb[2] * f));
+      return alpha < 1 ? `rgba(${r},${g},${b},${alpha})` : `rgb(${r},${g},${b})`;
+    }
+
+    function makeBox(cx, cy, cz, sx, sy, sz, color, alpha = 1, stroke = 'rgba(15,23,42,0.40)') {
+      const hx = sx/2, hy = sy/2, hz = sz/2;
+      const v = [
+        [cx-hx, cy-hy, cz-hz], [cx+hx, cy-hy, cz-hz], [cx+hx, cy+hy, cz-hz], [cx-hx, cy+hy, cz-hz],
+        [cx-hx, cy-hy, cz+hz], [cx+hx, cy-hy, cz+hz], [cx+hx, cy+hy, cz+hz], [cx-hx, cy+hy, cz+hz]
+      ];
+      const idx = [[0,3,2,1], [4,5,6,7], [0,1,5,4], [2,3,7,6], [0,4,7,3], [1,2,6,5]];
+      return idx.map(q => ({ verts: q.map(i => v[i]), color, alpha, stroke }));
+    }
+
+    function makeBeam(p1, p2, w, color, alpha = 1, stroke = 'rgba(15,23,42,0.45)') {
+      const dir = sub(p2, p1);
+      const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+      const u = [dir[0]/len, dir[1]/len, dir[2]/len];
+      const up = Math.abs(u[1]) < 0.9 ? [0,1,0] : [1,0,0];
+      const side = norm(cross(u, up));
+      const perp = norm(cross(side, u));
+      const hw = w / 2;
+      const ring = p => [
+        [p[0]-side[0]*hw-perp[0]*hw, p[1]-side[1]*hw-perp[1]*hw, p[2]-side[2]*hw-perp[2]*hw],
+        [p[0]+side[0]*hw-perp[0]*hw, p[1]+side[1]*hw-perp[1]*hw, p[2]+side[2]*hw-perp[2]*hw],
+        [p[0]+side[0]*hw+perp[0]*hw, p[1]+side[1]*hw+perp[1]*hw, p[2]+side[2]*hw+perp[2]*hw],
+        [p[0]-side[0]*hw+perp[0]*hw, p[1]-side[1]*hw+perp[1]*hw, p[2]-side[2]*hw+perp[2]*hw]
+      ];
+      const r1 = ring(p1), r2 = ring(p2);
+      const faces = [];
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        faces.push({ verts: [r1[i], r1[j], r2[j], r2[i]], color, alpha, stroke });
+      }
+      faces.push({ verts: [r1[3], r1[2], r1[1], r1[0]], color, alpha, stroke });
+      faces.push({ verts: r2, color, alpha, stroke });
+      return faces;
+    }
+
+    function makeCylinder(cx, cy, cz, r, len, segs, axis, color, alpha = 1, stroke = 'rgba(15,23,42,0.35)') {
+      const faces = [], h = len / 2, ringA = [], ringB = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const c = Math.cos(a) * r, s = Math.sin(a) * r;
+        if (axis === 'y') { ringA.push([cx+c, cy-h, cz+s]); ringB.push([cx+c, cy+h, cz+s]); }
+        else { ringA.push([cx+c, cy+s, cz-h]); ringB.push([cx+c, cy+s, cz+h]); }
+      }
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % segs;
+        faces.push({ verts: [ringA[i], ringA[j], ringB[j], ringB[i]], color, alpha, stroke });
+      }
+      faces.push({ verts: [...ringA].reverse(), color, alpha, stroke });
+      faces.push({ verts: [...ringB], color, alpha, stroke });
+      return faces;
+    }
+
+    // Coordinates in mm: X = Forward(+)/Rear(-), Y = Up(+)/Down(-), Z = Right(+)/Left(-)
+    const parts = [];
+    function addPart(base, offset, label, labelColor, isBody, buildFaces) {
+      parts.push({ base, offset, label, labelColor, isBody, faces: buildFaces() });
+    }
+
+    // 1. Central Steel Rod Body Frame (440mm L x 250mm W x 80mm H, fixed at origin)
+    addPart([0, 20, 0], [0, 0, 0], 'Steel Body Frame (440x250x80mm)', '#94a3b8', true, () => {
+      const f = [];
+      const lx = 220, lz = 125, ly = 40;
+      for (const y of [-ly, ly]) {
+        f.push(...makeBox(0, y, -lz, 440, 20, 20, [100, 116, 139], 0.45));
+        f.push(...makeBox(0, y,  lz, 440, 20, 20, [100, 116, 139], 0.45));
+        f.push(...makeBox(-lx, y, 0, 20, 20, 250, [100, 116, 139], 0.45));
+        f.push(...makeBox( lx, y, 0, 20, 20, 250, [100, 116, 139], 0.45));
+      }
+      for (const x of [-lx, lx]) for (const z of [-lz, lz]) {
+        f.push(...makeBox(x, 0, z, 20, 80, 20, [100, 116, 139], 0.45));
+      }
+      // Top center bridge for differential pivot
+      f.push(...makeBox(0, ly, 0, 20, 20, 250, [100, 116, 139], 0.55));
+      return f;
+    });
+
+    // 2. Top Differential Crossbar + Center 608ZZ Pivot Bearing (explodes UP +Y)
+    addPart([0, 92, 0], [0, 135, 0], 'Differential Crossbar + Pivot Bearing', '#fbbf24', false, () => [
+      ...makeBox(0, 12, 0, 20, 20, 320, [217, 119, 6]),
+      ...makeCylinder(0, -4, 0, 14, 12, 16, 'y', [234, 179, 8]),
+      ...makeCylinder(0, -6, 0, 4.5, 36, 10, 'y', [226, 232, 240])
+    ]);
+
+    // Build Left (side=-1, -Z) and Right (side=+1, +Z) Rocker-Bogie Assemblies
+    for (const side of [-1, 1]) {
+      const sName = side < 0 ? 'L' : 'R';
+      const zRocker = side * 165;
+      const zBogie  = side * 195;
+      const zOut    = side;
+
+      // Differential Turnbuckle Link (connects crossbar tip to rocker upper horn)
+      addPart([25, 72, side * 155], [0, 85, zOut * 55], `${sName} Turnbuckle Link`, '#60a5fa', false, () => [
+        ...makeBeam([-25, 28, 0], [35, -35, 0], 10, [59, 130, 246])
+      ]);
+
+      // Body-to-Rocker 608ZZ Pivot Bearing + M8 Bolt
+      addPart([20, 15, side * 145], [0, 0, zOut * 35], `${sName} Main Pivot Bearing`, '#fde047', false, () => [
+        ...makeCylinder(0, 0, 0, 12, 10, 16, 'z', [234, 179, 8]),
+        ...makeCylinder(0, 0, 0, 4, 48, 10, 'z', [226, 232, 240])
+      ]);
+
+      // Main Rocker Arm (20x20 steel rod: front +260mm to main pivot +20mm to rear bogie pivot -110mm)
+      addPart([0, 0, zRocker], [0, 0, zOut * 85], `${sName} Rocker Arm (20x20 Steel)`, '#cbd5e1', false, () => [
+        ...makeBeam([20, 15, 0], [250, -5, 0], 20, [148, 163, 184]),
+        ...makeBeam([20, 15, 0], [-105, -35, 0], 20, [148, 163, 184]),
+        ...makeBox(20, 28, 0, 24, 34, 22, [37, 99, 235]),   // upper diff horn
+        ...makeBox(250, -5, 0, 48, 40, 30, [37, 99, 235], 0.85) // front 4WS servo slot
+      ]);
+
+      // Rocker-to-Bogie 608ZZ Pivot Bearing + M8 Bolt
+      addPart([-105, -35, side * 180], [0, -15, zOut * 125], `${sName} Bogie Pivot Bearing`, '#fde047', false, () => [
+        ...makeCylinder(0, 0, 0, 11, 10, 16, 'z', [234, 179, 8]),
+        ...makeCylinder(0, 0, 0, 4, 42, 10, 'z', [226, 232, 240])
+      ]);
+
+      // Bogie Arm (20x20 steel rod: mid wheel at -10mm to rear wheel at -250mm)
+      addPart([0, 0, zBogie], [0, -25, zOut * 165], `${sName} Bogie Arm (20x20 Steel)`, '#cbd5e1', false, () => [
+        ...makeBeam([-105, -35, 0], [-10, -85, 0], 20, [148, 163, 184]),
+        ...makeBeam([-105, -35, 0], [-250, -5, 0], 20, [148, 163, 184]),
+        ...makeBox(-250, -5, 0, 48, 40, 30, [37, 99, 235], 0.85) // rear 4WS servo slot
+      ]);
+
+      // Corner 4WS Steering Units (Front at x=+250 on Rocker, Rear at x=-250 on Bogie)
+      const corners = [
+        { tag: `${sName}F`, x: 250, zBase: zRocker, zExp: zOut * 85 },
+        { tag: `${sName}R`, x: -250, zBase: zBogie, zExp: zOut * 165 }
+      ];
+      for (const c of corners) {
+        // MG996R Servo (explodes UP +Y)
+        addPart([c.x, 12, c.zBase], [0, 95, c.zExp], `${c.tag} MG996R Servo`, '#4ade80', false, () => [
+          ...makeBox(0, 0, 0, 40, 42, 20, [22, 163, 74]),
+          ...makeCylinder(0, -24, 0, 7, 8, 12, 'y', [226, 232, 240])
+        ]);
+
+        // 608ZZ Kingpin + L-Knuckle + M8 Bolt (explodes DOWN -Y)
+        addPart([c.x, -45, c.zBase], [0, -55, c.zExp], `${c.tag} Knuckle + Kingpin`, '#60a5fa', false, () => [
+          ...makeCylinder(0, 20, 0, 10, 8, 14, 'y', [234, 179, 8]),
+          ...makeCylinder(0, 8, 0, 3.8, 36, 10, 'y', [226, 232, 240]),
+          ...makeBox(0, -10, -side * 12, 26, 48, 14, [37, 99, 235])
+        ]);
+
+        // Flat Bulkhead-Nut Plate + Motor + Nut + Coupler + Wheel
+        addPart([c.x, -88, c.zBase + zOut * 10], [0, -70, c.zExp + zOut * 30], `${c.tag} Bulkhead Plate`, '#38bdf8', false, () => [
+          ...makeBox(0, 0, 0, 46, 52, 4, [59, 130, 246])
+        ]);
+        addPart([c.x, -88, c.zBase - zOut * 18], [0, -70, c.zExp - zOut * 55], `${c.tag} 12V Motor`, '#94a3b8', false, () => [
+          ...makeCylinder(0, 0, 0, 17, 56, 14, 'z', [71, 85, 105]),
+          ...makeCylinder(0, 0, zOut * 34, 3, 26, 10, 'z', [226, 232, 240])
+        ]);
+        addPart([c.x, -88, c.zBase + zOut * 16], [0, -70, c.zExp + zOut * 85], `${c.tag} Hex Nut + Coupler`, '#facc15', false, () => [
+          ...makeCylinder(0, 0, 0, 10, 7, 6, 'z', [226, 232, 240]),
+          ...makeCylinder(0, 0, zOut * 12, 8, 12, 6, 'z', [234, 179, 8])
+        ]);
+        addPart([c.x, -88, c.zBase + zOut * 65], [0, -70, c.zExp + zOut * 165], `${c.tag} 150mm Wheel`, '#fb923c', false, () => [
+          ...makeCylinder(0, 0, 0, 75, 92, 20, 'z', [51, 65, 85], 0.55),
+          ...makeCylinder(0, 0, 0, 36, 94, 14, 'z', [100, 116, 139], 0.78)
+        ]);
+      }
+
+      // Middle Bogie Fixed Wheel Mount (no steering servo)
+      addPart([-10, -88, zBogie + zOut * 10], [0, -45, zOut * 195], `${sName}M Fixed Plate`, '#38bdf8', false, () => [
+        ...makeBox(0, 0, 0, 46, 52, 4, [59, 130, 246])
+      ]);
+      addPart([-10, -88, zBogie - zOut * 18], [0, -45, zOut * 110], `${sName}M 12V Motor`, '#94a3b8', false, () => [
+        ...makeCylinder(0, 0, 0, 17, 56, 14, 'z', [71, 85, 105]),
+        ...makeCylinder(0, 0, zOut * 34, 3, 26, 10, 'z', [226, 232, 240])
+      ]);
+      addPart([-10, -88, zBogie + zOut * 16], [0, -45, zOut * 250], `${sName}M Hex Nut`, '#facc15', false, () => [
+        ...makeCylinder(0, 0, 0, 10, 7, 6, 'z', [226, 232, 240])
+      ]);
+      addPart([-10, -88, zBogie + zOut * 65], [0, -45, zOut * 330], `${sName}M 150mm Wheel`, '#fb923c', false, () => [
+        ...makeCylinder(0, 0, 0, 75, 92, 20, 'z', [51, 65, 85], 0.55),
+        ...makeCylinder(0, 0, 0, 36, 94, 14, 'z', [100, 116, 139], 0.78)
+      ]);
+    }
+
+    let targetT = 0.55, currentT = 0.55, showLabels = false, showBody = true;
+    const slider = document.getElementById('explodeSlider');
+    const pctDisp = document.getElementById('pct-disp');
+    slider.addEventListener('input', e => { targetT = parseFloat(e.target.value) / 100; });
+    function setTarget(val) { targetT = val / 100; slider.value = val; }
+    function toggleLabels() { showLabels = !showLabels; }
+    function toggleBody() { showBody = !showBody; }
+
+    function project(p) {
+      const x = p[0] - cam.target[0], y = p[1] - cam.target[1], z = p[2] - cam.target[2];
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+      const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+      const cz = cam.dist - z2;
+      if (cz < 20) return null;
+      const fov = Math.min(W, H) * 0.95;
+      return { sx: W / 2 + (x1 * fov) / cz, sy: H / 2 - (y2 * fov) / cz, z: cz };
+    }
+
+    function drawLine3D(p1, p2, color, width = 1.4, dashed = false) {
+      const a = project(p1), b = project(p2);
+      if (!a || !b) return;
+      ctx.save();
+      ctx.strokeStyle = color; ctx.lineWidth = width;
+      if (dashed) ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      currentT += (targetT - currentT) * Math.min(1, dt * 8);
+      pctDisp.textContent = `${Math.round(currentT * 100)}%`;
+
+      ctx.fillStyle = '#0b1120';
+      ctx.fillRect(0, 0, W, H);
+
+      const gy = -245;
+      for (let g = -500; g <= 500; g += 100) {
+        drawLine3D([g, gy, -500], [g, gy, 500], g === 0 ? 'rgba(56,189,248,0.28)' : 'rgba(30,41,59,0.65)', 1);
+        drawLine3D([-500, gy, g], [500, gy, g], g === 0 ? 'rgba(56,189,248,0.28)' : 'rgba(30,41,59,0.65)', 1);
+      }
+
+      const drawList = [], labelAnchors = [];
+      for (const part of parts) {
+        if (part.isBody && !showBody) continue;
+        const px = part.base[0] + part.offset[0] * currentT;
+        const py = part.base[1] + part.offset[1] * currentT;
+        const pz = part.base[2] + part.offset[2] * currentT;
+
+        if (showLabels) {
+          const lp = project([px, py, pz]);
+          if (lp) labelAnchors.push({ text: part.label, color: part.labelColor, sx: lp.sx, sy: lp.sy });
+        }
+
+        for (const f of part.faces) {
+          const wVerts = f.verts.map(v => [v[0] + px, v[1] + py, v[2] + pz]);
+          const pVerts = [];
+          let valid = true, zSum = 0;
+          for (const wv of wVerts) {
+            const pv = project(wv);
+            if (!pv) { valid = false; break; }
+            pVerts.push(pv); zSum += pv.z;
+          }
+          if (!valid) continue;
+          const n = norm(cross(sub(wVerts[1], wVerts[0]), sub(wVerts[2], wVerts[0])));
+          drawList.push({ pVerts, zAvg: zSum / wVerts.length, fill: shadeColor(f.color, n, f.alpha), stroke: f.stroke });
+        }
+      }
+
+      drawList.sort((a, b) => b.zAvg - a.zAvg);
+      for (const poly of drawList) {
+        ctx.beginPath();
+        ctx.moveTo(poly.pVerts[0].sx, poly.pVerts[0].sy);
+        for (let i = 1; i < poly.pVerts.length; i++) ctx.lineTo(poly.pVerts[i].sx, poly.pVerts[i].sy);
+        ctx.closePath();
+        ctx.fillStyle = poly.fill; ctx.fill();
+        if (poly.stroke) { ctx.strokeStyle = poly.stroke; ctx.lineWidth = 0.7; ctx.stroke(); }
+      }
+
+      // Yellow dashed assembly axes
+      // Center Differential vertical axis
+      drawLine3D([0, 60, 0], [0, 92 + 135 * currentT, 0], '#fde047', 1.6, true);
+      for (const side of [-1, 1]) {
+        // Main Body -> Rocker -> Bogie lateral axes
+        drawLine3D([20, 15, side * 125], [20, 15, side * (165 + 95 * currentT)], '#fde047', 1.5, true);
+        drawLine3D([-105, -35 - 25 * currentT, side * (165 + 85 * currentT)], [-105, -35 - 25 * currentT, side * (195 + 175 * currentT)], '#fde047', 1.5, true);
+        // 4WS corner vertical kingpin axes
+        const zr = side * (165 + 85 * currentT);
+        const zb = side * (195 + 165 * currentT);
+        drawLine3D([250, 12 + 95 * currentT, zr], [250, -88 - 70 * currentT, zr], '#fde047', 1.4, true);
+        drawLine3D([-250, 12 + 95 * currentT, zb], [-250, -88 - 70 * currentT, zb], '#fde047', 1.4, true);
+        // 6x wheel drive lateral axes
+        drawLine3D([250, -88 - 70 * currentT, side * (110 + 30 * currentT)], [250, -88 - 70 * currentT, side * (230 + 250 * currentT)], '#fde047', 1.4, true);
+        drawLine3D([-250, -88 - 70 * currentT, side * (140 + 110 * currentT)], [-250, -88 - 70 * currentT, side * (260 + 330 * currentT)], '#fde047', 1.4, true);
+        drawLine3D([-10, -88 - 45 * currentT, side * (140 + 110 * currentT)], [-10, -88 - 45 * currentT, side * (260 + 330 * currentT)], '#fde047', 1.4, true);
+      }
+
+      if (showLabels) {
+        ctx.font = '10.5px monospace';
+        ctx.textBaseline = 'middle';
+        for (const lbl of labelAnchors) {
+          const tw = ctx.measureText(lbl.text).width;
+          const bx = lbl.sx - (tw + 8) / 2, by = lbl.sy - 9;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+          ctx.strokeStyle = lbl.color; ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(bx, by, tw + 8, 18, 4) : ctx.rect(bx, by, tw + 8, 18);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillText(lbl.text, bx + 4, lbl.sy);
+        }
+      }
+
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

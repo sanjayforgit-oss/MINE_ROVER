@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>M.I.N.E.R.S. - Welded Steel-Rod Rover & Rocker-Bogie (3D Dimensions)</title>
+  <style>
+    body { margin: 0; background: #0f172a; color: #f8fafc; font-family: sans-serif; overflow: hidden; }
+    #info { position: absolute; top: 16px; left: 16px; z-index: 100; background: rgba(15,23,42,0.92); padding: 14px 18px; border-radius: 10px; border: 1px solid #334155; max-width: 390px; }
+    h2 { margin: 0 0 6px 0; font-size: 17px; color: #38bdf8; }
+    p { margin: 3px 0; font-size: 12px; color: #94a3b8; line-height: 1.35; }
+    .legend { margin-top: 8px; font-size: 11.5px; color: #cbd5e1; display: grid; gap: 3px; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+    #controls { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 100; background: rgba(15,23,42,0.94); padding: 10px 18px; border-radius: 10px; border: 1px solid #38bdf8; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .btn { background: #0284c7; color: white; border: none; padding: 7px 13px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .btn:hover { background: #0369a1; }
+    .btn-secondary { background: #334155; }
+    .btn-secondary:hover { background: #475569; }
+    #labels-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+    .dim-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.88);
+      color: #fde047;
+      border: 1px solid #eab308;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: monospace;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+  <div id="info">
+    <h2>M.I.N.E.R.S. Welded Steel-Rod CAD & Dimensions</h2>
+    <p><b>Tube Spec:</b> 20 × 20 × 2 mm Hollow Square Steel Rod</p>
+    <p><b>Chassis Frame:</b> 440 mm (L) × 290 mm (W) × 120 mm (H)</p>
+    <div class="legend">
+      <div><span class="dot" style="background:#94a3b8; border-radius:2px;"></span>20×20×2 mm Hollow Steel Rods</div>
+      <div><span class="dot" style="background:#3b82f6; border-radius:2px;"></span>6mm Side Plates, Clevis Forks & M6 Turnbuckles</div>
+      <div><span class="dot" style="background:#eab308;"></span>6001-2RS Ball Bearings (12×28×8 mm)</div>
+      <div><span class="dot" style="background:#f8fafc;"></span>M12 Pivot Bolts (<b>DO NOT WELD</b>)</div>
+      <div><span class="dot" style="background:#ef4444;"></span><b>RED:</b> Rigid Weld Seams Only</div>
+    </div>
+  </div>
+  <div id="labels-layer"></div>
+  <div id="controls">
+    <button class="btn" onclick="loadModel('rover_steel_rocker_bogie.glb')">1. Complete Rocker-Bogie + Body</button>
+    <button class="btn btn-secondary" onclick="loadModel('rover_steel_frame_only.glb')">2. Chassis Frame Only</button>
+    <button class="btn btn-secondary" onclick="loadModel('rover_steel_body_complete.glb')">3. Body + 2mm Steel Sheets</button>
+    <button class="btn btn-secondary" onclick="toggleDims()">Toggle 3D Dimensions</button>
+  </div>
+  <script>
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f172a);
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.01, 100);
+    camera.position.set(0.62, 0.45, 0.62);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    document.body.appendChild(renderer.domElement);
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 0.04, 0);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.35));
+    const d1 = new THREE.DirectionalLight(0xffffff, 1.6); d1.position.set(2, 4, 3); scene.add(d1);
+    const d2 = new THREE.DirectionalLight(0x38bdf8, 0.85); d2.position.set(-2, -1, -2); scene.add(d2);
+    const grid = new THREE.GridHelper(1.2, 24, 0x38bdf8, 0x334155);
+    grid.position.y = -0.175;
+    scene.add(grid);
+
+    // 3D Dimension Lines & Projected Labels (GLTF converts Z-up mm -> Y-up meters: X=x, Y=z, Z=-y)
+    const dimGroup = new THREE.Group();
+    scene.add(dimGroup);
+    const labelsLayer = document.getElementById('labels-layer');
+    const dimItems = [];
+    let dimsVisible = true;
+
+    function addDim(p1Mm, p2Mm, text) {
+      // Forma mm (Z-up) -> Three.js meters (Y-up): (x, z, -y) * 0.001
+      const v1 = new THREE.Vector3(p1Mm[0]*0.001, p1Mm[2]*0.001, -p1Mm[1]*0.001);
+      const v2 = new THREE.Vector3(p2Mm[0]*0.001, p2Mm[2]*0.001, -p2Mm[1]*0.001);
+      const geo = new THREE.BufferGeometry().setFromPoints([v1, v2]);
+      const mat = new THREE.LineBasicMaterial({ color: 0xfde047 });
+      dimGroup.add(new THREE.Line(geo, mat));
+
+      const mid = new THREE.Vector3().addVectors(v1, v2).multiplyScalar(0.5);
+      const el = document.createElement('div');
+      el.className = 'dim-label';
+      el.innerText = text;
+      labelsLayer.appendChild(el);
+      dimItems.push({ pos: mid, el: el });
+    }
+
+    // Key Fabrication Dimensions (mm)
+    addDim([-220, -165, 135], [220, -165, 135], 'Chassis L = 440 mm');
+    addDim([-245, -145, 135], [-245, 145, 135], 'Chassis W = 290 mm');
+    addDim([240, -145, 0], [240, -145, 120], 'Chassis H = 120 mm');
+    addDim([71, 185, 60], [282.6, 250, 32.1], 'Rocker Front = 226 mm');
+    addDim([71, 185, 60], [-110, 200, -2], 'Rocker Rear = 193 mm');
+    addDim([71, 175, 60], [71, 175, 165], 'Horn = 105 mm');
+    addDim([-110, 230, -2], [-3.7, 290, -97.9], 'Bogie Front = 158 mm');
+    addDim([-110, 230, -2], [-259, 250, 31.8], 'Bogie Rear = 155 mm');
+    addDim([-10, -130, 188], [-10, 130, 188], 'Diff Bar = 260 mm');
+    addDim([-259, -310, -173], [282.6, -310, -173], 'Wheelbase = 541.6 mm');
+
+    function toggleDims() {
+      dimsVisible = !dimsVisible;
+      dimGroup.visible = dimsVisible;
+      labelsLayer.style.display = dimsVisible ? 'block' : 'none';
+    }
+
+    const loader = new THREE.GLTFLoader();
+    let currentObj = null;
+    function loadModel(file) {
+      if (currentObj) scene.remove(currentObj);
+      loader.load(file, (gltf) => {
+        currentObj = gltf.scene;
+        scene.add(currentObj);
+      });
+    }
+    loadModel('rover_steel_rocker_bogie.glb');
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+
+      if (dimsVisible) {
+        const w = window.innerWidth, h = window.innerHeight;
+        for (const item of dimItems) {
+          const p = item.pos.clone().project(camera);
+          if (p.z < 1.0) {
+            item.el.style.display = 'block';
+            item.el.style.left = `${(p.x * 0.5 + 0.5) * w}px`;
+            item.el.style.top = `${(-p.y * 0.5 + 0.5) * h}px`;
+          } else {
+            item.el.style.display = 'none';
+          }
+        }
+      }
+    }
+    animate();
+  </script>
+</body>
+</html>

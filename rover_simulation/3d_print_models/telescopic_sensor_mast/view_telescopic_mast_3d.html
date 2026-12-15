@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>M.I.N.E.R.S. - 3D Telescopic Gas Sensor Mast & LiDAR Protection Viewer</title>
+  <style>
+    body {
+      margin: 0;
+      background: #090d16;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+    #header {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.90);
+      backdrop-filter: blur(8px);
+      padding: 16px 22px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      max-width: 420px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
+    }
+    h2 {
+      margin: 0 0 6px 0;
+      font-size: 19px;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    p {
+      margin: 4px 0;
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 6px;
+    }
+    .badge-safe {
+      background: #065f46;
+      color: #34d399;
+      border: 1px solid #059669;
+    }
+    .badge-pause {
+      background: #9a3412;
+      color: #fb923c;
+      border: 1px solid #ea580c;
+    }
+    #hud-panel {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(8px);
+      padding: 16px 20px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      width: 290px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
+    }
+    .hud-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+    }
+    .gas-metric {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .gas-label { color: #94a3b8; }
+    .gas-val { font-weight: 600; font-family: monospace; font-size: 14px; }
+    .gas-safe { color: #34d399; }
+    .gas-warn { color: #fbbf24; }
+    .gas-alert { color: #f87171; }
+
+    #controls-panel {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(8px);
+      padding: 14px 24px;
+      border-radius: 12px;
+      border: 1px solid #38bdf8;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+    }
+    .btn {
+      background: #0284c7;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn:hover { background: #0369a1; transform: translateY(-1px); }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+    }
+    .btn-outline:hover { background: #1e293b; border-color: #94a3b8; }
+    .slider-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .slider-box label { font-size: 13px; color: #cbd5e1; font-weight: 500; }
+    input[type=range] {
+      width: 170px;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+    #footer-instructions {
+      position: absolute;
+      bottom: 12px;
+      left: 16px;
+      z-index: 90;
+      font-size: 11px;
+      color: #64748b;
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+  <div id="header">
+    <h2>M.I.N.E.R.S. Telescopic Sensor Mast</h2>
+    <p>Multi-Height Atmospheric Gas Profiler with Active LiDAR Occlusion Protection.</p>
+    <p><b>Working Principle:</b> Telescopic structure is retracted below the LiDAR horizontal scanning plane during transit. When sampling at various heights, LiDAR map updates pause, the mast elevates to take stratified gas samples, retracts, and SLAM resumes.</p>
+    <div id="lidar-status-badge" class="badge badge-safe">LiDAR: ACTIVE (360° Clear)</div>
+  </div>
+
+  <div id="hud-panel">
+    <div class="hud-title">Stratified Gas Telemetry</div>
+    <div class="gas-metric">
+      <span class="gas-label">Mast Elevation:</span>
+      <span id="val-elev" class="gas-val" style="color: #38bdf8;">0.0 mm</span>
+    </div>
+    <div class="gas-metric">
+      <span class="gas-label">Bedrock Height:</span>
+      <span id="val-bedrock" class="gas-val" style="color: #38bdf8;">0.28 m</span>
+    </div>
+    <div class="gas-metric">
+      <span class="gas-label">CH₄ (Methane - Roof):</span>
+      <span id="val-ch4" class="gas-val gas-safe">0.02 % LEL</span>
+    </div>
+    <div class="gas-metric">
+      <span class="gas-label">CO (Carbon Monoxide):</span>
+      <span id="val-co" class="gas-val gas-safe">8.5 ppm</span>
+    </div>
+    <div class="gas-metric">
+      <span class="gas-label">CO₂ (Floor Asphyxiant):</span>
+      <span id="val-co2" class="gas-val gas-warn">1850 ppm</span>
+    </div>
+    <div class="gas-metric">
+      <span class="gas-label">O₂ (Oxygen Level):</span>
+      <span id="val-o2" class="gas-val gas-safe">20.8 %</span>
+    </div>
+    <div class="gas-metric">
+      <span class="gas-label">Temp / Humidity:</span>
+      <span id="val-env" class="gas-val" style="color: #cbd5e1;">24.2°C / 68%</span>
+    </div>
+  </div>
+
+  <div id="controls-panel">
+    <button id="btn-retract" class="btn">Retract (LiDAR Safe)</button>
+    <div class="slider-box">
+      <label for="mastSlider">Mast Height:</label>
+      <input type="range" id="mastSlider" min="0" max="300" value="0" step="1">
+      <span id="slider-disp" style="font-family: monospace; font-size: 13px; color: #38bdf8; width: 55px;">0 mm</span>
+    </div>
+    <button id="btn-extend" class="btn">Extend (Roof Profiling)</button>
+    <button id="btn-toggle-lidar" class="btn btn-outline">Toggle LiDAR Disc</button>
+  </div>
+
+  <div id="footer-instructions">
+    Controls: Left Click + Drag: Orbit | Right Click + Drag: Pan | Scroll: Zoom
+  </div>
+
+  <script>
+    // -------------------------------------------------------------
+    // Three.js Scene Setup
+    // -------------------------------------------------------------
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x090d16);
+    scene.fog = new THREE.FogExp2(0x090d16, 0.4);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 50);
+    camera.position.set(0.65, 0.45, 0.65);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.target.set(0, 0.15, 0);
+
+    // Lights
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
+    scene.add(ambientLight);
+
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.8);
+    dirLight1.position.set(2, 4, 3);
+    scene.add(dirLight1);
+
+    const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 1.0);
+    dirLight2.position.set(-2, 1, -2);
+    scene.add(dirLight2);
+
+    // Grid Floor
+    const grid = new THREE.GridHelper(2.0, 20, 0x38bdf8, 0x1e293b);
+    grid.position.y = -0.05;
+    scene.add(grid);
+
+    // -------------------------------------------------------------
+    // Construct Procedural 3D Telescopic Mast with Moving Stages
+    // -------------------------------------------------------------
+    // Scale: 1 unit = 1 meter. 1 mm = 0.001 units.
+
+    const mastGroup = new THREE.Group();
+    scene.add(mastGroup);
+
+    // Materials
+    const matBase = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.7 });
+    const matStage2 = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3, metalness: 0.8 });
+    const matStage3 = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.9 });
+    const matPod = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.3, metalness: 0.5 });
+    const matLouver = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.6 });
+    const matCoupler = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4, metalness: 0.7 });
+
+    // 1. Base Clamp Bracket (deck mount)
+    const clampGeo = new THREE.BoxGeometry(0.064, 0.012, 0.064);
+    const clampMesh = new THREE.Mesh(clampGeo, matBase);
+    clampMesh.position.set(0, -0.006, 0);
+    mastGroup.add(clampMesh);
+
+    // 2. Stage 1 Outer Base Housing (Fixed, 70 mm tall)
+    const stage1Geo = new THREE.BoxGeometry(0.040, 0.070, 0.040);
+    const stage1Mesh = new THREE.Mesh(stage1Geo, matBase);
+    stage1Mesh.position.set(0, 0.035, 0);
+    mastGroup.add(stage1Mesh);
+
+    // Motor Mount on side
+    const motorGeo = new THREE.BoxGeometry(0.024, 0.035, 0.026);
+    const motorMesh = new THREE.Mesh(motorGeo, matCoupler);
+    motorMesh.position.set(0.028, 0.020, 0);
+    mastGroup.add(motorMesh);
+
+    // 3. Stage 2 Intermediate Slider (Moves with extension)
+    const stage2Group = new THREE.Group();
+    const stage2Geo = new THREE.BoxGeometry(0.0314, 0.065, 0.0314);
+    const stage2Mesh = new THREE.Mesh(stage2Geo, matStage2);
+    stage2Mesh.position.set(0, 0.0325, 0);
+    stage2Group.add(stage2Mesh);
+    mastGroup.add(stage2Group);
+
+    // 4. Stage 3 Inner Mast & Sensor Pod (Moves with stage 2 + stage 3 extension)
+    const stage3Group = new THREE.Group();
+    const stage3Geo = new THREE.BoxGeometry(0.0228, 0.065, 0.0228);
+    const stage3Mesh = new THREE.Mesh(stage3Geo, matStage3);
+    stage3Mesh.position.set(0, 0.0325, 0);
+    stage3Group.add(stage3Mesh);
+
+    // Sensor Pod Head
+    const podGroup = new THREE.Group();
+    const podBodyGeo = new THREE.BoxGeometry(0.048, 0.032, 0.048);
+    const podBodyMesh = new THREE.Mesh(podBodyGeo, matPod);
+    podBodyMesh.position.set(0, 0.081, 0);
+    podGroup.add(podBodyMesh);
+
+    // Protective Top Cone
+    const coneGeo = new THREE.ConeGeometry(0.030, 0.015, 24);
+    const coneMesh = new THREE.Mesh(coneGeo, matLouver);
+    coneMesh.position.set(0, 0.104, 0);
+    podGroup.add(coneMesh);
+
+    // Louver Rings / Gas Snouts
+    for (let r = 0; r < 4; r++) {
+      const snoutGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.008, 16);
+      const snoutMesh = new THREE.Mesh(snoutGeo, matLouver);
+      snoutMesh.rotation.z = Math.PI / 2;
+      const angle = (r * Math.PI) / 2;
+      snoutMesh.position.set(0.026 * Math.cos(angle), 0.081, 0.026 * Math.sin(angle));
+      snoutMesh.rotation.y = -angle;
+      podGroup.add(snoutMesh);
+    }
+    stage3Group.add(podGroup);
+    mastGroup.add(stage3Group);
+
+    // -------------------------------------------------------------
+    // LiDAR Laser Scan Disc Visualization
+    // -------------------------------------------------------------
+    // LiDAR mounted in front of mast at x = +0.22m, scanning horizontally at Z = 0.088m
+    const lidarGroup = new THREE.Group();
+    lidarGroup.position.set(0.22, 0.088, 0);
+
+    const lidarCylGeo = new THREE.CylinderGeometry(0.038, 0.038, 0.035, 32);
+    const lidarMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.9 });
+    const lidarMesh = new THREE.Mesh(lidarCylGeo, lidarMat);
+    lidarGroup.add(lidarMesh);
+
+    // 360 Scan Laser Plane Disc (semi-transparent green)
+    const scanDiscGeo = new THREE.RingGeometry(0.04, 0.50, 64);
+    const scanDiscMat = new THREE.MeshBasicMaterial({
+      color: 0x22c55e,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.25
+    });
+    const scanDisc = new THREE.Mesh(scanDiscGeo, scanDiscMat);
+    scanDisc.rotation.x = Math.PI / 2;
+    scanDisc.position.y = 0.018; // Scan window height
+    lidarGroup.add(scanDisc);
+
+    // Rotating LiDAR Beam Line
+    const beamGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 0.018, 0),
+      new THREE.Vector3(0.50, 0.018, 0)
+    ]);
+    const beamMat = new THREE.LineBasicMaterial({ color: 0x4ade80, linewidth: 2 });
+    const beamLine = new THREE.Line(beamGeo, beamMat);
+    lidarGroup.add(beamLine);
+
+    scene.add(lidarGroup);
+
+    // -------------------------------------------------------------
+    // Dynamic Height Animation & Telemetry Sync
+    // -------------------------------------------------------------
+    const slider = document.getElementById("mastSlider");
+    const sliderDisp = document.getElementById("slider-disp");
+    const valElev = document.getElementById("val-elev");
+    const valBedrock = document.getElementById("val-bedrock");
+    const valCh4 = document.getElementById("val-ch4");
+    const valCo = document.getElementById("val-co");
+    const valCo2 = document.getElementById("val-co2");
+    const valO2 = document.getElementById("val-o2");
+    const lidarBadge = document.getElementById("lidar-status-badge");
+
+    let targetExtensionMm = 0.0;
+    let currentExtensionMm = 0.0;
+
+    function updateMastPositions(extMm) {
+      // Stage 2 rises by half stroke (0 to 130mm)
+      // Stage 3 rises by full stroke (0 to 260mm)
+      const strokeM = extMm * 0.001;
+      const s2Offset = strokeM * 0.5;
+      const s3Offset = strokeM;
+
+      stage2Group.position.y = s2Offset;
+      stage3Group.position.y = s3Offset;
+
+      sliderDisp.innerText = `${Math.round(extMm)} mm`;
+      valElev.innerText = `${extMm.toFixed(1)} mm`;
+      valBedrock.innerText = `${(0.28 + strokeM).toFixed(2)} m`;
+
+      // Telemetry simulation based on mine air stratification physics
+      const normHeight = extMm / 300.0; // 0.0 at floor to 1.0 at roof
+
+      // Methane CH4: light gas (0.55 relative density) rises to roof
+      const ch4Val = 0.02 + Math.pow(normHeight, 2.5) * 1.83; // up to 1.85% LEL
+      valCh4.innerText = `${ch4Val.toFixed(2)} % LEL`;
+      if (ch4Val > 1.0) {
+        valCh4.className = "gas-val gas-alert";
+      } else if (ch4Val > 0.4) {
+        valCh4.className = "gas-val gas-warn";
+      } else {
+        valCh4.className = "gas-val gas-safe";
+      }
+
+      // Carbon Monoxide CO: uniform to slightly rising
+      const coVal = 8.5 + normHeight * 28.5; // up to 37 ppm
+      valCo.innerText = `${coVal.toFixed(1)} ppm`;
+
+      // Carbon Dioxide CO2: heavy gas (1.52 relative density) settles on floor
+      const co2Val = 1850 - normHeight * 1200; // drops from 1850 ppm down to 650 ppm at roof
+      valCo2.innerText = `${Math.round(co2Val)} ppm`;
+      valCo2.className = co2Val > 1200 ? "gas-val gas-warn" : "gas-val gas-safe";
+
+      // Oxygen O2: slightly depleted at floor pockets
+      const o2Val = 19.4 + normHeight * 1.4; // 19.4% to 20.8%
+      valO2.innerText = `${o2Val.toFixed(1)} %`;
+
+      // LiDAR safety status
+      if (extMm > 5.0) {
+        lidarBadge.innerText = "LiDAR: PAUSED (Telescopic Sampling Active)";
+        lidarBadge.className = "badge badge-pause";
+        scanDiscMat.opacity = 0.05;
+        beamMat.opacity = 0.1;
+      } else {
+        lidarBadge.innerText = "LiDAR: ACTIVE (360° Clear)";
+        lidarBadge.className = "badge badge-safe";
+        scanDiscMat.opacity = 0.25;
+        beamMat.opacity = 1.0;
+      }
+    }
+
+    slider.addEventListener("input", (e) => {
+      targetExtensionMm = parseFloat(e.target.value);
+    });
+
+    document.getElementById("btn-retract").addEventListener("click", () => {
+      targetExtensionMm = 0.0;
+      slider.value = 0;
+    });
+
+    document.getElementById("btn-extend").addEventListener("click", () => {
+      targetExtensionMm = 300.0;
+      slider.value = 300;
+    });
+
+    let lidarDiscVisible = true;
+    document.getElementById("btn-toggle-lidar").addEventListener("click", () => {
+      lidarDiscVisible = !lidarDiscVisible;
+      scanDisc.visible = lidarDiscVisible;
+      beamLine.visible = lidarDiscVisible;
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // -------------------------------------------------------------
+    // Render Loop
+    // -------------------------------------------------------------
+    let clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // Smooth interpolation for mast extension
+      const dt = clock.getDelta();
+      currentExtensionMm += (targetExtensionMm - currentExtensionMm) * Math.min(1.0, dt * 6.0);
+      updateMastPositions(currentExtensionMm);
+
+      // Rotate LiDAR beam line
+      beamLine.rotation.y += dt * 8.0;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+# M.I.N.E.R.S. Rover System Configuration
+# Team: VK26-IITH-SM-0236
+# Robot: NASA JPL Open Source Rover (OSR) Digital Twin
+
+rover:
+  name: "M.I.N.E.R.S. Subterranean Rescue Rover"
+  wheel_radius: 0.075       # meters (150mm diameter)
+  track_width: 0.45         # meters
+  num_wheels: 6
+  max_linear_velocity: 1.2  # m/s
+  max_angular_velocity: 2.0 # rad/s
+  max_torque: 5.0           # N*m per wheel motor
+
+communication:
+  sim_host: "127.0.0.1"     # Isaac Lab PC IP
+  telemetry_port: 9870      # Sim -> Pi UDP port
+  command_port: 9871        # Pi -> Sim UDP port
+  watchdog_timeout_s: 0.35  # Fail-safe zero-torque timeout
+
+sensors:
+  lidar:
+    type: "YDLIDAR_X2L"
+    rays: 360
+    min_range: 0.12
+    max_range: 8.0
+    nominal_rate_hz: 5.0
+  imu:
+    type: "MPU-6050"
+    rate_hz: 100.0
+    gravity_comp: true
+  encoders:
+    type: "LM393_Optical"
+    ticks_per_rev: 20
+    rate_hz: 50.0
+
+ai_accelerator:
+  hardware: "Raspberry_Pi_AI_HAT_Plus"
+  chipset: "Hailo-8 / Hailo-8L"
+  interface: "PCIe Gen 2/3"
+  runtime: "HailoRT"
+  model_format: "HEF"
+  confidence_threshold: 0.50
+  nms_threshold: 0.45
+
+safety:
+  gas_policy: "mark_and_continue"  # "mark_and_continue" (rescue default) or "atex_retreat"
+  min_o2_percent: 19.5
+  max_methane_lel_percent: 20.0
+  max_coal_dust_mg_m3: 3.0
+  max_tilt_degrees: 35.0
+  min_battery_soc: 15.0

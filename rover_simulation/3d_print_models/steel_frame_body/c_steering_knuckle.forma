@@ -1,0 +1,55 @@
+units("mm")
+
+# M.I.N.E.R.S. C-Shaped 4WS Steering Knuckle with Integrated Motor Mount (3D-Printable PETG/ABS)
+# - Top Arm (Z=+36mm): mounts to 25T Round Aluminum Servo Horn (4x M3 on 14mm PCD)
+# - Bottom Arm (Z=-30mm): M8 Kingpin Bolt + 12mm Inner-Race Boss (608ZZ bearing)
+# - Extended Vertical Spine (Y=-28mm): drops down to Z=-125mm wheel axis (106.5mm below 608ZZ -> 31.5mm clearance above 150mm wheel!)
+# - Integrated 6mm-thick Bulkhead-Nut Motor Flange at Z=-125mm (12.5mm center bore + 2x M3 anti-rotation holes)
+
+# 1. Top Horn Arm (Z=+36mm)
+top_arm  = box(28.0, 34.0, 7.0) | move(0.0, -13.0, 36.0)
+top_disc = cyl(14.0, 7.0, axis=z) | move(0.0, 0.0, 36.0)
+
+# 2. Bottom Kingpin Arm (Z=-30mm) + 12mm Inner-Race Boss
+bot_arm         = box(28.0, 34.0, 8.0) | move(0.0, -13.0, -30.0)
+bot_disc        = cyl(14.0, 8.0, axis=z) | move(0.0, 0.0, -30.0)
+inner_race_boss = cyl(6.0, 3.0, axis=z) | move(0.0, 0.0, -24.5)
+
+# 3. Curved/Stepped Spine (Y=-28mm, Z=+39.5 to Z=-98mm) + Lower Angled Transition + Integrated Motor Flange (Y=-22mm, Z=-125mm)
+spine       = box(28.0, 10.0, 140.0) | move(0.0, -28.0, -30.0)
+step_bridge = box(36.0, 16.0, 22.0)  | move(0.0, -25.0, -96.0)
+motor_plate = box(48.0, 6.0, 56.0)   | move(0.0, -20.0, -125.0)
+
+solid_knuckle = top_arm
+  | union(top_disc)
+  | union(bot_arm)
+  | union(bot_disc)
+  | union(inner_race_boss)
+  | union(spine)
+  | union(step_bridge)
+  | union(motor_plate)
+
+# --- CUTOUTS ---
+# Top 25T Horn Center Screw (6.5mm) + 4x M3 (3.2mm) on 14mm PCD
+horn_center = cyl(3.25, 12.0, axis=z) | move(0.0, 0.0, 36.0)
+h1 = cyl(1.6, 12.0, axis=z) | move( 7.0,  0.0, 36.0)
+h2 = cyl(1.6, 12.0, axis=z) | move(-7.0,  0.0, 36.0)
+h3 = cyl(1.6, 12.0, axis=z) | move( 0.0,  7.0, 36.0)
+h4 = cyl(1.6, 12.0, axis=z) | move( 0.0, -7.0, 36.0)
+
+# Bottom M8 Kingpin Hole (8.2mm)
+kingpin_hole = cyl(4.1, 16.0, axis=z) | move(0.0, 0.0, -28.0)
+
+# Integrated REES52 12V 150RPM Motor Bulkhead Bore (12.5mm) + 2x M3 Anti-Rotation Holes (18mm apart) at Z=-125mm
+motor_bore = cyl(6.25, 14.0, axis=y) | move(0.0, -20.0, -125.0)
+mot_m3_1   = cyl(1.65, 14.0, axis=y) | move(-9.0, -20.0, -125.0)
+mot_m3_2   = cyl(1.65, 14.0, axis=y) | move( 9.0, -20.0, -125.0)
+
+final_knuckle = solid_knuckle
+  | diff(horn_center)
+  | diff(h1) | diff(h2) | diff(h3) | diff(h4)
+  | diff(kingpin_hole)
+  | diff(motor_bore) | diff(mot_m3_1) | diff(mot_m3_2)
+  | mat("c_knuckle_petg", color=(0.15, 0.45, 0.92), roughness=0.45)
+
+final_knuckle

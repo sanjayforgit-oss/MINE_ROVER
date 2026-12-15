@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns='http://www.w3.org/2000/svg' width='149.0mm' height='104.0mm' viewBox='0 0 149.0 104.0' style='background:#0b1120;'>
+  <polygon points='67.00,10.00 83.00,10.00 85.00,54.00 139.00,66.00 137.00,81.00 75.00,78.00 15.00,94.00 10.00,79.00 65.00,56.00' fill='#1d4ed8' fill-opacity='0.45' stroke='#38bdf8' stroke-width='0.8'/>
+  <circle cx='75.00' cy='66.00' r='7.00' fill='#0b1120' stroke='#fde047' stroke-width='0.6'/>
+  <circle cx='57.00' cy='66.00' r='2.65' fill='#0b1120' stroke='#4ade80' stroke-width='0.6'/>
+  <circle cx='93.00' cy='66.00' r='2.65' fill='#0b1120' stroke='#4ade80' stroke-width='0.6'/>
+  <circle cx='107.00' cy='70.20' r='2.65' fill='#0b1120' stroke='#4ade80' stroke-width='0.6'/>
+  <circle cx='129.00' cy='73.10' r='2.65' fill='#0b1120' stroke='#4ade80' stroke-width='0.6'/>
+  <circle cx='45.00' cy='76.30' r='2.65' fill='#0b1120' stroke='#4ade80' stroke-width='0.6'/>
+  <circle cx='23.00' cy='83.80' r='2.65' fill='#0b1120' stroke='#4ade80' stroke-width='0.6'/>
+  <circle cx='75.00' cy='34.00' r='2.65' fill='#0b1120' stroke='#4ade80' stroke-width='0.6'/>
+  <circle cx='75.00' cy='18.00' r='2.65' fill='#0b1120' stroke='#4ade80' stroke-width='0.6'/>
+</svg>

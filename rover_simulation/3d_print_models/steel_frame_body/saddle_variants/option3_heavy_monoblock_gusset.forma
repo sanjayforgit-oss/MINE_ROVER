@@ -1,0 +1,35 @@
+units("mm")
+# OPTION 3: Maximum Strength Monoblock (Full-Width 28mm Upper Shell +7.5mm roof + Extended Side Cheeks)
+
+main_block = box(64.0, 28.0, 44.0) | move(-10.35, 0.0, 0.0)
+rod_sleeve = box(54.0, 28.0, 32.0) | rot(0.0, -12.8, 0.0) | move(-58.0, 0.0, -3.5)
+upper_roof = box(54.0, 28.0,  8.0) | rot(0.0, -12.8, 0.0) | move(-58.0, 0.0, 12.0)
+bridge     = box(46.0, 28.0, 44.0) | move(-45.0, 0.0, -2.0)
+bot_gusset = box(46.0, 22.0, 14.0) | rot(0.0, -12.8, 0.0) | move(-55.0, 0.0, -17.5)
+
+solid_body = main_block | union(rod_sleeve) | union(upper_roof) | union(bridge) | union(bot_gusset)
+
+rod_pocket        = box(56.0, 13.4, 13.4) | rot(0.0, -12.8, 0.0) | move(-59.0, 0.0, -5.9)
+clamp_hole_1      = cyl(2.15, 36.0, axis=y) | rot(0.0, -12.8, 0.0) | move(-48.0, 0.0, -3.6)
+clamp_hole_2      = cyl(2.15, 36.0, axis=y) | rot(0.0, -12.8, 0.0) | move(-68.0, 0.0, -8.2)
+servo_pocket      = box(41.2, 20.2, 32.0) | move(-10.35, 0.0, 9.0)
+wire_relief_slot  = box(4.0,   4.0, 32.0) | move(-32.0,  0.0, 9.0)
+wire_exit_channel = box(56.0, 10.0,  5.0) | rot(0.0, -12.8, 0.0) | move(-59.0, 0.0, 2.8)
+
+m3_1 = cyl(1.65, 22.0, axis=z) | move(-35.1, -5.0, 14.0)
+m3_2 = cyl(1.65, 22.0, axis=z) | move(-35.1,  5.0, 14.0)
+m3_3 = cyl(1.65, 22.0, axis=z) | move( 14.4, -5.0, 14.0)
+m3_4 = cyl(1.65, 22.0, axis=z) | move( 14.4,  5.0, 14.0)
+nut_slot_rear  = box(6.2, 30.0, 5.0) | move(-35.1, 0.0, 12.5)
+nut_slot_front = box(6.2, 30.0, 5.0) | move( 14.4, 0.0, 12.5)
+bearing_pocket = cyl(11.1, 7.6, axis=z) | move(0.0, 0.0, -18.4)
+shaft_bore     = cyl(8.0, 26.0, axis=z) | move(0.0, 0.0, -10.0)
+
+final_part = solid_body
+  | diff(rod_pocket) | diff(clamp_hole_1) | diff(clamp_hole_2)
+  | diff(servo_pocket) | diff(wire_relief_slot) | diff(wire_exit_channel)
+  | diff(m3_1) | diff(m3_2) | diff(m3_3) | diff(m3_4)
+  | diff(nut_slot_rear) | diff(nut_slot_front)
+  | diff(bearing_pocket) | diff(shaft_bore)
+  | mat("opt3", color=(0.20, 0.85, 0.45), roughness=0.4)
+final_part

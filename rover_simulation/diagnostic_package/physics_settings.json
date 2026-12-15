@@ -1,0 +1,45 @@
+{
+  "simulation": {
+    "solver": "Newton + SolverMuJoCo (GPU)",
+    "timestep_s": 0.005,
+    "frequency_hz": 200,
+    "gravity_m_s2": -9.81
+  },
+  "friction_and_contact": {
+    "wheel_mu": 2.20,
+    "wheel_restitution": 0.02,
+    "ground_and_step_mu": 1.40,
+    "knuckle_and_motor_pod_mu": 0.50,
+    "wheel_diameter_mm": 70.0,
+    "wheel_width_mm": 38.0
+  },
+  "actuators": {
+    "drive_motors": "6x REES52 12V 150RPM DC Geared",
+    "drive_no_load_rad_s": 15.71,
+    "drive_rated_torque_Nm": 0.49,
+    "drive_stall_torque_Nm": 2.75,
+    "drive_control_mode": "Velocity PD clipped to linear DC speed-torque curve",
+    "steering_servos": "4x MG996R",
+    "servo_stall_torque_Nm": 1.08,
+    "servo_control_mode": "Position PD (kp=18.0, kd=0.8) clipped to +-1.08 N*m"
+  },
+  "bearings_and_joints": {
+    "rocker_left_pivot":  {"damping": 0.015, "limit_rad": 0.78},
+    "rocker_right_pivot": {"damping": 0.015, "limit_rad": 0.78},
+    "bogie_left_pivot":   {"damping": 0.015, "limit_rad": 0.78},
+    "bogie_right_pivot":  {"damping": 0.015, "limit_rad": 0.78},
+    "diff_center_pivot":  {"damping": 0.020, "limit_rad": 0.60},
+    "steering_608zz_x4":  {"damping": 0.120, "limit_rad": 0.733}
+  },
+  "link_masses_kg": {
+    "chassis": 5.20,
+    "diff_crossbar": 0.25,
+    "rocker_left": 0.51,
+    "rocker_right": 0.51,
+    "bogie_left": 0.39,
+    "bogie_right": 0.39,
+    "knuckle_x4_each": 0.25,
+    "wheel_x6_each": 0.45,
+    "total_rover_mass_kg": 10.70
+  }
+}

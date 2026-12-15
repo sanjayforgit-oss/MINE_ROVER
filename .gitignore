@@ -46,3 +46,16 @@ Desktop.ini
 
 # Large local video files (optional - comment out if you want to push them)
 # miners_rover_gazebo_ros_simulation.mp4
+
+# Large datasets, model weights, and prediction outputs
+dataset/
+movie_predictions/
+runs/
+finetune_model1_epoch30_and_50/
+model1_fresh/
+*.pt
+best.onnx
+rover_simulation.7z
+rover_simulation.zip
+rover_simulation/assets/rover/m2020_model/
+rover_simulation/assets/rover/nasa_jpl_osr_repo/

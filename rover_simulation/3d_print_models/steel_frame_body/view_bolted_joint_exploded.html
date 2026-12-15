@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>M.I.N.E.R.S. - Real Angled Zero-Weld Bolted Joints &amp; Full Rover Dashboard</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #0b1120; color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden; user-select: none;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    #header {
+      position: absolute; top: 14px; left: 14px; z-index: 100;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px);
+      padding: 13px 18px; border-radius: 10px; border: 1px solid #334155; max-width: 410px;
+    }
+    h2 { margin: 0 0 6px 0; font-size: 16px; color: #38bdf8; }
+    p { margin: 3px 0; font-size: 12px; color: #94a3b8; line-height: 1.4; }
+    #mode-bar {
+      display: flex; gap: 8px; margin-top: 10px;
+    }
+    .mode-btn {
+      flex: 1; padding: 8px 10px; border-radius: 7px; font-size: 12px; font-weight: 700;
+      cursor: pointer; border: 1px solid #475569; background: #1e293b; color: #cbd5e1;
+      transition: all 0.15s;
+    }
+    .mode-btn.active {
+      background: #0284c7; color: #ffffff; border-color: #38bdf8;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+    }
+    #legend {
+      position: absolute; top: 14px; right: 14px; z-index: 100;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px);
+      padding: 13px 16px; border-radius: 10px; border: 1px solid #334155; width: 325px;
+    }
+    .panel-title {
+      font-size: 11px; font-weight: 700; color: #cbd5e1; text-transform: uppercase;
+      letter-spacing: 0.8px; border-bottom: 1px solid #334155; padding-bottom: 6px; margin-bottom: 8px;
+    }
+    .item { font-size: 11.5px; margin-bottom: 5px; color: #cbd5e1; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    #controls {
+      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 100;
+      background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(8px);
+      padding: 11px 20px; border-radius: 12px; border: 1px solid #38bdf8;
+      display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+      flex-wrap: wrap; justify-content: center;
+    }
+    .btn {
+      background: #0284c7; color: white; border: none; padding: 7px 13px;
+      border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: #0369a1; }
+    .btn-outline { background: transparent; border: 1px solid #475569; color: #cbd5e1; }
+    .btn-outline:hover { background: #1e293b; }
+    input[type=range] { width: 200px; accent-color: #fde047; cursor: pointer; }
+    #pct-disp { font-family: monospace; font-size: 13px; color: #fde047; width: 42px; font-weight: 700; }
+    #hint {
+      position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%);
+      font-size: 11px; color: #64748b; pointer-events: none; z-index: 90;
+    }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <h2>Real Angled Zero-Weld Rocker-Bogie Joints</h2>
+    <p>Real rocker-bogie rods meet at <b>153.6°</b> (Rocker Apex) and <b>150.8°</b> (Bogie Apex) — not 90°. Custom-angled <b>boomerang gusset plates</b> clamp the rods with <b>M5 bolts + anti-crush sleeves</b>, and hold the <b>bolted 608ZZ bearing</b> (zero welding).</p>
+    <div id="mode-bar">
+      <button id="btn-mode-joint" class="mode-btn" onclick="setMode('joint')">1. Rocker-to-Body (153.6°)</button>
+      <button id="btn-mode-bogie" class="mode-btn active" onclick="setMode('bogie')">2. Bogie-to-Rocker Pivot (150.8°)</button>
+      <button id="btn-mode-rover" class="mode-btn" onclick="setMode('rover')">3. Full Rocker-Bogie Rover</button>
+    </div>
+  </div>
+
+  <div id="legend">
+    <div class="panel-title">Angled Zero-Weld Hardware Key</div>
+    <div class="item"><span class="dot" style="background:#94a3b8; border-radius:2px;"></span><b>Angled 20×20mm Steel Rods</b> (153.6° &amp; 150.8° cuts)</div>
+    <div class="item"><span class="dot" style="background:#38bdf8; border-radius:2px;"></span><b>Angled Boomerang Gusset Plates (3mm)</b> — F &amp; B</div>
+    <div class="item"><span class="dot" style="background:#f97316; border-radius:2px;"></span><b>Internal Anti-Crush Sleeves</b> (inside hollow tube)</div>
+    <div class="item"><span class="dot" style="background:#4ade80;"></span><b>M5 Bolts + Nyloc Nuts</b> (clamp gussets &amp; bearing)</div>
+    <div class="item"><span class="dot" style="background:#eab308;"></span><b>608ZZ Bearing</b> (press-fit in bolted cup — NO weld)</div>
+    <div class="item"><span class="dot" style="background:#e2e8f0;"></span><b>M8 Pivot Bolt + Inner-Race Washers + Nyloc Nut</b></div>
+    <div class="item"><span class="dot" style="background:#fb923c;"></span><b>4× MG996R Servos, 6× Motors &amp; 150mm Wheels</b></div>
+  </div>
+
+  <div id="hint">Left-drag: Rotate 3D | Right-drag (or Shift+drag): Pan | Scroll: Zoom</div>
+
+  <div id="controls">
+    <button class="btn" onclick="setTarget(0)">Assemble (0%)</button>
+    <input type="range" id="explodeSlider" min="0" max="100" value="60" step="1">
+    <span id="pct-disp">60%</span>
+    <button class="btn" onclick="setTarget(100)">Explode (100%)</button>
+    <button class="btn btn-outline" onclick="toggleLabels()">Toggle Labels</button>
+    <button class="btn btn-outline" onclick="resetView()">Reset View</button>
+  </div>
+
+  <canvas id="scene"></canvas>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+    function resize() {
+      DPR = window.devicePixelRatio || 1;
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * DPR; canvas.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    let activeMode = 'bogie';
+    const cam = { yaw: 0.52, pitch: 0.30, dist: 460, target: [0, 0, 0] };
+    function resetView() {
+      if (activeMode === 'joint' || activeMode === 'bogie') {
+        cam.yaw = 0.52; cam.pitch = 0.30; cam.dist = 460; cam.target = [0, 0, 0];
+      } else {
+        cam.yaw = 0.72; cam.pitch = 0.32; cam.dist = 1080; cam.target = [0, 0, 0];
+      }
+    }
+
+    let dragMode = null, lastX = 0, lastY = 0;
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('mousedown', e => {
+      dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { dragMode = null; });
+    window.addEventListener('mousemove', e => {
+      if (!dragMode) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      if (dragMode === 'orbit') {
+        cam.yaw -= dx * 0.008;
+        cam.pitch = Math.max(-1.45, Math.min(1.45, cam.pitch + dy * 0.008));
+      } else {
+        const scale = cam.dist * 0.0014;
+        const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+        cam.target[0] -= (cy * dx) * scale;
+        cam.target[2] += (sy * dx) * scale;
+        cam.target[1] += dy * scale;
+      }
+    });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      cam.dist = Math.max(150, Math.min(2600, cam.dist * (1 + e.deltaY * 0.001)));
+    }, { passive: false });
+
+    const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; };
+
+    const light1 = norm([0.5, 0.85, 0.65]);
+    const light2 = norm([-0.6, -0.3, -0.5]);
+    function shadeColor(rgb, n, alpha = 1) {
+      const d1 = Math.max(0, dot(n, light1));
+      const d2 = Math.max(0, dot(n, light2));
+      const f = Math.min(1.18, 0.34 + 0.68 * d1 + 0.22 * d2);
+      const r = Math.min(255, Math.round(rgb[0] * f));
+      const g = Math.min(255, Math.round(rgb[1] * f));
+      const b = Math.min(255, Math.round(rgb[2] * f));
+      return alpha < 1 ? `rgba(${r},${g},${b},${alpha})` : `rgb(${r},${g},${b})`;
+    }
+
+    function makeBox(cx, cy, cz, sx, sy, sz, color, alpha = 1, stroke = 'rgba(15,23,42,0.40)') {
+      const hx = sx/2, hy = sy/2, hz = sz/2;
+      const v = [
+        [cx-hx, cy-hy, cz-hz], [cx+hx, cy-hy, cz-hz], [cx+hx, cy+hy, cz-hz], [cx-hx, cy+hy, cz-hz],
+        [cx-hx, cy-hy, cz+hz], [cx+hx, cy-hy, cz+hz], [cx+hx, cy+hy, cz+hz], [cx-hx, cy+hy, cz+hz]
+      ];
+      const idx = [[0,3,2,1], [4,5,6,7], [0,1,5,4], [2,3,7,6], [0,4,7,3], [1,2,6,5]];
+      return idx.map(q => ({ verts: q.map(i => v[i]), color, alpha, stroke }));
+    }
+
+    function makeBeam(p1, p2, w, color, alpha = 1, stroke = 'rgba(15,23,42,0.45)') {
+      const dir = sub(p2, p1);
+      const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+      const u = [dir[0]/len, dir[1]/len, dir[2]/len];
+      const up = Math.abs(u[1]) < 0.9 ? [0,1,0] : [1,0,0];
+      const side = norm(cross(u, up));
+      const perp = norm(cross(side, u));
+      const hw = w / 2;
+      const ring = p => [
+        [p[0]-side[0]*hw-perp[0]*hw, p[1]-side[1]*hw-perp[1]*hw, p[2]-side[2]*hw-perp[2]*hw],
+        [p[0]+side[0]*hw-perp[0]*hw, p[1]+side[1]*hw-perp[1]*hw, p[2]+side[2]*hw-perp[2]*hw],
+        [p[0]+side[0]*hw+perp[0]*hw, p[1]+side[1]*hw+perp[1]*hw, p[2]+side[2]*hw+perp[2]*hw],
+        [p[0]-side[0]*hw+perp[0]*hw, p[1]-side[1]*hw+perp[1]*hw, p[2]-side[2]*hw+perp[2]*hw]
+      ];
+      const r1 = ring(p1), r2 = ring(p2);
+      const faces = [];
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        faces.push({ verts: [r1[i], r1[j], r2[j], r2[i]], color, alpha, stroke });
+      }
+      faces.push({ verts: [r1[3], r1[2], r1[1], r1[0]], color, alpha, stroke });
+      faces.push({ verts: r2, color, alpha, stroke });
+      return faces;
+    }
+
+    // Extruded angled boomerang gusset plate in XY plane at zCenter with thickness thick
+    function makeBoomerangPlate(pts2D, zCenter, thick, color, alpha = 0.92, stroke = 'rgba(15,23,42,0.50)') {
+      const hz = thick / 2;
+      const front = pts2D.map(p => [p[0], p[1], zCenter + hz]);
+      const back  = pts2D.map(p => [p[0], p[1], zCenter - hz]);
+      const faces = [];
+      faces.push({ verts: front, color, alpha, stroke });
+      faces.push({ verts: [...back].reverse(), color, alpha, stroke });
+      for (let i = 0; i < pts2D.length; i++) {
+        const j = (i + 1) % pts2D.length;
+        faces.push({ verts: [back[i], back[j], front[j], front[i]], color, alpha, stroke });
+      }
+      return faces;
+    }
+
+    function makeCylinder(cx, cy, cz, r, len, segs, axis, color, alpha = 1, stroke = 'rgba(15,23,42,0.35)') {
+      const faces = [], h = len / 2, ringA = [], ringB = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const c = Math.cos(a) * r, s = Math.sin(a) * r;
+        if (axis === 'y') { ringA.push([cx+c, cy-h, cz+s]); ringB.push([cx+c, cy+h, cz+s]); }
+        else if (axis === 'x') { ringA.push([cx-h, cy+c, cz+s]); ringB.push([cx+h, cy+c, cz+s]); }
+        else { ringA.push([cx+c, cy+s, cz-h]); ringB.push([cx+c, cy+s, cz+h]); }
+      }
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % segs;
+        faces.push({ verts: [ringA[i], ringA[j], ringB[j], ringB[i]], color, alpha, stroke });
+      }
+      faces.push({ verts: [...ringA].reverse(), color, alpha, stroke });
+      faces.push({ verts: [...ringB], color, alpha, stroke });
+      return faces;
+    }
+
+    // =========================================================================
+    // MODEL 1: SEPARATE ANGLED ROCKER APEX JOINT (153.6 deg) + BOLTED 608ZZ BEARING
+    // =========================================================================
+    const jointParts = [];
+    function addJoint(base, offset, label, labelColor, buildFaces) {
+      jointParts.push({ base, offset, label, labelColor, faces: buildFaces() });
+    }
+
+    // Exact Rocker Apex geometry: Front leg (-7.5 deg), Rear leg (-161.1 deg -> 153.6 deg between legs), Diff horn (+90 deg)
+    const fLegEnd = [145, -19, 0];
+    const rLegEnd = [-135, -46, 0];
+    const hLegEnd = [0, 82, 0];
+
+    // M5 bolt hole positions along the angled legs
+    const boltPts = [
+      [50, -6.5], [95, -12.5],     // Front angled leg
+      [-48, -16.5], [-92, -31.5],  // Rear angled leg
+      [0, 42]                      // Vertical differential horn
+    ];
+
+    // 1. Front Angled Steel Rod (20x20mm)
+    addJoint([0, 0, 0], [55, -7, 0], 'Front Rocker Rod (-7.5 deg)', '#cbd5e1', () => [
+      ...makeBeam([14, -2, 0], fLegEnd, 20, [148, 163, 184], 0.90)
+    ]);
+    // 2. Rear Angled Steel Rod (20x20mm)
+    addJoint([0, 0, 0], [-55, -19, 0], 'Rear Rocker Rod (-161.1 deg)', '#cbd5e1', () => [
+      ...makeBeam([-14, -5, 0], rLegEnd, 20, [148, 163, 184], 0.90)
+    ]);
+    // 3. Top Differential Horn Rod (20x20mm)
+    addJoint([0, 0, 0], [0, 45, 0], 'Diff Link Horn (20x20)', '#cbd5e1', () => [
+      ...makeBeam([0, 14, 0], hLegEnd, 20, [148, 163, 184], 0.90)
+    ]);
+
+    // 4. Internal Anti-Crush Sleeves inside all 3 angled tubes
+    addJoint([0, 0, 0], [0, 0, 26], 'Internal Anti-Crush Sleeves', '#fb923c', () => {
+      const f = [];
+      for (const [bx, by] of boltPts) f.push(...makeCylinder(bx, by, 0, 4.2, 16, 10, 'z', [249, 115, 22]));
+      return f;
+    });
+
+    // Boomerang Gusset Plate outline (matches exact 153.6 deg V-angle + top horn!)
+    const boomerangPoly = [
+      [-15, 55], [15, 55], [18, 12],
+      [112, 0], [108, -26],
+      [0, -16],
+      [-105, -48], [-112, -22],
+      [-18, 10]
+    ];
+
+    // 5. Back Boomerang Gusset Plate (3mm steel/Al)
+    addJoint([0, 0, -13], [0, 0, -55], 'Back Angled Gusset Plate (3mm)', '#38bdf8', () => [
+      ...makeBoomerangPlate(boomerangPoly, 0, 3.5, [37, 99, 235])
+    ]);
+
+    // 6. Front Boomerang Gusset Plate (3mm steel/Al) + Bolted Bearing Cup
+    addJoint([0, 0, 13], [0, 0, 55], 'Front Angled Gusset + Bearing Cup', '#38bdf8', () => [
+      ...makeBoomerangPlate(boomerangPoly, 0, 3.5, [59, 130, 246]),
+      ...makeCylinder(0, 0, 4, 15, 9, 18, 'z', [37, 99, 235])
+    ]);
+
+    // 7. 5x M5 Bolts (from back) + 5x M5 Nyloc Nuts (front)
+    addJoint([0, 0, -24], [0, 0, -105], '5x M5 Bolts (Clamps Angled Rods)', '#4ade80', () => {
+      const f = [];
+      for (const [bx, by] of boltPts) f.push(...makeCylinder(bx, by, 0, 2.5, 34, 8, 'z', [74, 222, 128]));
+      return f;
+    });
+    addJoint([0, 0, 22], [0, 0, 95], '5x M5 Nyloc Nuts', '#4ade80', () => {
+      const f = [];
+      for (const [bx, by] of boltPts) f.push(...makeCylinder(bx, by, 0, 4.5, 5, 6, 'z', [74, 222, 128]));
+      return f;
+    });
+
+    // 8. 608ZZ Bearing (Press-fit into Gusset Cup — ZERO welding!)
+    addJoint([0, 0, 18], [0, 0, 92], '608ZZ Bearing (Press-Fit)', '#fde047', () => [
+      ...makeCylinder(0, 0, 0, 11, 7, 18, 'z', [234, 179, 8]),
+      ...makeCylinder(0, 0, 0, 4.2, 7.6, 12, 'z', [30, 41, 59])
+    ]);
+
+    // 9. Inner-Race M8 Washer + Chassis Side Mount + M8 Pivot Bolt & Nyloc Nut
+    addJoint([0, 0, 26], [0, 0, 125], 'M8 Inner-Race Washer', '#e2e8f0', () => [
+      ...makeCylinder(0, 0, 0, 6.2, 2.5, 14, 'z', [226, 232, 240])
+    ]);
+    addJoint([0, 0, 40], [0, 0, 165], 'Chassis Pivot Rod + Sleeve', '#94a3b8', () => [
+      ...makeBox(0, -15, 0, 22, 65, 20, [100, 116, 139], 0.85),
+      ...makeCylinder(0, 0, 0, 5.2, 17, 12, 'z', [249, 115, 22])
+    ]);
+    addJoint([0, 0, 4], [0, 0, -125], 'M8 Pivot Bolt', '#f8fafc', () => [
+      ...makeCylinder(0, 0, 0, 4, 58, 12, 'z', [226, 232, 240]),
+      ...makeCylinder(0, 0, -30, 7, 5, 6, 'z', [203, 213, 225])
+    ]);
+    addJoint([0, 0, 56], [0, 0, 205], 'M8 Nyloc Nut', '#f8fafc', () => [
+      ...makeCylinder(0, 0, 0, 7, 6, 6, 'z', [226, 232, 240])
+    ]);
+
+    // =========================================================================
+    // MODEL 2: BACKSIDE BOGIE-TO-ROCKER PIVOT (150.8 deg) + BOLTED 608ZZ BEARING
+    // =========================================================================
+    const bogieParts = [];
+    function addBogie(base, offset, label, labelColor, buildFaces) {
+      bogieParts.push({ base, offset, label, labelColor, faces: buildFaces() });
+    }
+
+    // Exact Bogie Apex geometry at (-110, -37): Mid leg (-42 deg to +106,-96), Rear leg (+167.2 deg to -149,+34)
+    const bMidEnd  = [105, -95, 0];
+    const bRearEnd = [-145, 33, 0];
+    const bBoltPts = [
+      [42, -38], [76, -69],     // Mid bogie leg M5 bolts
+      [-46, 10], [-88, 20]      // Rear bogie leg M5 bolts
+    ];
+    const bBoomerangPoly = [
+      [-105, 36], [-110, 12],
+      [0, -14],
+      [82, -88], [98, -70],
+      [14, 8]
+    ];
+
+    // 1. Mid Bogie Rod (-42 deg) & Rear Bogie Rod (+167.2 deg)
+    addBogie([0, 0, 0], [50, -45, 0], 'Mid Bogie Rod (-42 deg)', '#cbd5e1', () => [
+      ...makeBeam([10, -9, 0], bMidEnd, 20, [148, 163, 184], 0.90)
+    ]);
+    addBogie([0, 0, 0], [-55, 12, 0], 'Rear Bogie Rod (+167.2 deg)', '#cbd5e1', () => [
+      ...makeBeam([-12, 3, 0], bRearEnd, 20, [148, 163, 184], 0.90)
+    ]);
+
+    // 2. Internal Anti-Crush Sleeves inside Bogie Rods
+    addBogie([0, 0, 0], [0, 0, 26], 'Bogie Anti-Crush Sleeves', '#fb923c', () => {
+      const f = [];
+      for (const [bx, by] of bBoltPts) f.push(...makeCylinder(bx, by, 0, 4.2, 16, 10, 'z', [249, 115, 22]));
+      return f;
+    });
+
+    // 3. Outboard & Inboard 3mm Bogie Boomerang Gusset Plates + Bolted Bearing Cup
+    addBogie([0, 0, 13], [0, 0, 58], 'Outboard Bogie Gusset (3mm)', '#38bdf8', () => [
+      ...makeBoomerangPlate(bBoomerangPoly, 0, 3.5, [59, 130, 246])
+    ]);
+    addBogie([0, 0, -13], [0, 0, -52], 'Inboard Bogie Gusset + Bearing Cup', '#38bdf8', () => [
+      ...makeBoomerangPlate(bBoomerangPoly, 0, 3.5, [37, 99, 235]),
+      ...makeCylinder(0, 0, -4, 15, 9, 18, 'z', [37, 99, 235])
+    ]);
+
+    // 4. 4x M5 Bolts + 4x M5 Nyloc Nuts (clamping the 150.8 deg Bogie Gussets)
+    addBogie([0, 0, 24], [0, 0, 105], '4x M5 Bolts (Clamps Bogie Rods)', '#4ade80', () => {
+      const f = [];
+      for (const [bx, by] of bBoltPts) f.push(...makeCylinder(bx, by, 0, 2.5, 34, 8, 'z', [74, 222, 128]));
+      return f;
+    });
+    addBogie([0, 0, -22], [0, 0, -92], '4x M5 Nyloc Nuts', '#4ade80', () => {
+      const f = [];
+      for (const [bx, by] of bBoltPts) f.push(...makeCylinder(bx, by, 0, 4.5, 5, 6, 'z', [74, 222, 128]));
+      return f;
+    });
+
+    // 5. 608ZZ Bearing (Press-fit into Inboard Bogie Gusset Cup — ZERO welding!)
+    addBogie([0, 0, -18], [0, 0, -92], '608ZZ Bearing (Press-Fit)', '#fde047', () => [
+      ...makeCylinder(0, 0, 0, 11, 7, 18, 'z', [234, 179, 8]),
+      ...makeCylinder(0, 0, 0, 4.2, 7.6, 12, 'z', [30, 41, 59])
+    ]);
+
+    // 6. M8 Inner-Race Washer + Rear Rocker Arm Tip + Anti-Crush Sleeve
+    addBogie([0, 0, -26], [0, 0, -125], 'M8 Inner-Race Washer', '#e2e8f0', () => [
+      ...makeCylinder(0, 0, 0, 6.2, 2.5, 14, 'z', [226, 232, 240])
+    ]);
+    addBogie([0, 0, -40], [0, 0, -165], 'Rear Rocker Arm Tip + Sleeve', '#94a3b8', () => [
+      ...makeBeam([-12, -4, 0], [125, 44, 0], 20, [100, 116, 139], 0.90),
+      ...makeCylinder(0, 0, 0, 5.2, 17, 12, 'z', [249, 115, 22])
+    ]);
+
+    // 7. M8 Pivot Bolt (from Outboard) + M8 Nyloc Nut (Inboard)
+    addBogie([0, 0, -4], [0, 0, 135], 'M8 Pivot Bolt', '#f8fafc', () => [
+      ...makeCylinder(0, 0, 0, 4, 60, 12, 'z', [226, 232, 240]),
+      ...makeCylinder(0, 0, 31, 7, 5, 6, 'z', [203, 213, 225])
+    ]);
+    addBogie([0, 0, -56], [0, 0, -205], 'M8 Nyloc Nut', '#f8fafc', () => [
+      ...makeCylinder(0, 0, 0, 7, 6, 6, 'z', [226, 232, 240])
+    ]);
+
+    // =========================================================================
+    // MODEL 3: FULL ROCKER-BOGIE ROVER WITH REAL ANGLED RODS & BOLTED GUSSETS
+    // =========================================================================
+    const roverParts = [];
+    function addRover(base, offset, label, labelColor, buildFaces) {
+      roverParts.push({ base, offset, label, labelColor, faces: buildFaces() });
+    }
+
+    // Central Steel Body Frame (440x250x80mm, bolted corners)
+    addRover([0, 25, 0], [0, 0, 0], 'Steel Body Frame (440x250x80mm)', '#94a3b8', () => {
+      const f = [];
+      for (const y of [-40, 40]) {
+        f.push(...makeBox(0, y, -125, 440, 20, 20, [100, 116, 139], 0.48));
+        f.push(...makeBox(0, y,  125, 440, 20, 20, [100, 116, 139], 0.48));
+        f.push(...makeBox(-220, y, 0, 20, 20, 250, [100, 116, 139], 0.48));
+        f.push(...makeBox( 220, y, 0, 20, 20, 250, [100, 116, 139], 0.48));
+      }
+      for (const x of [-220, 220]) for (const z of [-125, 125]) {
+        f.push(...makeBox(x, 0, z, 20, 80, 20, [100, 116, 139], 0.48));
+      }
+      f.push(...makeBox(0, 40, 0, 20, 20, 250, [100, 116, 139], 0.55));
+      return f;
+    });
+
+    // Top Differential Crossbar + Bolted Center 608ZZ Pivot Bearing
+    addRover([0, 96, 0], [0, 125, 0], 'Differential Crossbar + Bolted Bearing', '#fbbf24', () => [
+      ...makeBox(0, 12, 0, 20, 20, 320, [217, 119, 6]),
+      ...makeCylinder(0, -4, 0, 14, 10, 16, 'y', [234, 179, 8]),
+      ...makeCylinder(0, -6, 0, 4.2, 34, 10, 'y', [226, 232, 240])
+    ]);
+
+    const rockerGussetPts = [
+      [56, 85], [86, 85], [88, 45],
+      [165, 32], [162, 10],
+      [71, 20],
+      [-15, -10], [-22, 14],
+      [54, 45]
+    ];
+    const bogieGussetPts = [
+      [-95, -52], [-40, -102], [-56, -118],
+      [-110, -70],
+      [-185, -35], [-180, -58]
+    ];
+
+    for (const side of [-1, 1]) {
+      const sName = side < 0 ? 'L' : 'R';
+      const zR = side * 165;
+      const zB = side * 202;
+
+      // Turnbuckle link
+      addRover([0, 0, side * 155], [0, 80, side * 45], `${sName} Turnbuckle Link`, '#60a5fa', () => [
+        ...makeBeam([0, 108, 0], [71, 125, 0], 9, [59, 130, 246])
+      ]);
+
+      // Body-to-Rocker Bolted 608ZZ Bearing + M8 Bolt
+      addRover([71, 25, side * 145], [0, 0, side * 32], `${sName} Bolted Pivot Bearing`, '#fde047', () => [
+        ...makeCylinder(0, 0, 0, 12, 10, 16, 'z', [234, 179, 8]),
+        ...makeCylinder(0, 0, 0, 4, 46, 10, 'z', [226, 232, 240])
+      ]);
+
+      // Angled Rocker Arms (real coordinates: Apex (71,25) -> Front (282,-3) & Rear (-110,-37))
+      addRover([0, 0, zR], [0, 0, side * 70], `${sName} Angled Rocker (153.6 deg)`, '#cbd5e1', () => [
+        ...makeBeam([71, 25, 0], [282, -3, 0], 20, [148, 163, 184]),
+        ...makeBeam([71, 25, 0], [-110, -37, 0], 20, [148, 163, 184]),
+        ...makeBeam([71, 25, 0], [71, 125, 0], 20, [148, 163, 184]),
+        ...makeBox(282, -3, 0, 46, 40, 28, [37, 99, 235], 0.85)
+      ]);
+
+      // Angled Rocker Boomerang Gusset Plates (Front & Back of Rocker Apex)
+      addRover([0, 0, zR + side * 12], [0, 0, side * 98], `${sName} Rocker Boomerang Gusset`, '#38bdf8', () => [
+        ...makeBoomerangPlate(rockerGussetPts, 0, 3.5, [59, 130, 246])
+      ]);
+      addRover([0, 0, zR - side * 12], [0, 0, side * 52], '', '#38bdf8', () => [
+        ...makeBoomerangPlate(rockerGussetPts, 0, 3.5, [37, 99, 235])
+      ]);
+
+      // Rocker-to-Bogie Bolted 608ZZ Bearing
+      addRover([-110, -37, side * 184], [0, -15, side * 108], `${sName} Bogie Pivot Bearing`, '#fde047', () => [
+        ...makeCylinder(0, 0, 0, 11, 10, 16, 'z', [234, 179, 8]),
+        ...makeCylinder(0, 0, 0, 4, 42, 10, 'z', [226, 232, 240])
+      ]);
+
+      // Angled Bogie Arms (real coordinates: Apex (-110,-37) -> Mid (-4,-133) & Rear (-259,-3))
+      addRover([0, 0, zB], [0, -20, side * 135], `${sName} Angled Bogie (150.8 deg)`, '#cbd5e1', () => [
+        ...makeBeam([-110, -37, 0], [-4, -133, 0], 20, [148, 163, 184]),
+        ...makeBeam([-110, -37, 0], [-259, -3, 0], 20, [148, 163, 184]),
+        ...makeBox(-259, -3, 0, 46, 40, 28, [37, 99, 235], 0.85)
+      ]);
+
+      // Angled Bogie Boomerang Gusset Plates (centered on Bogie Apex -110, -37)
+      addRover([0, 28, zB + side * 12], [0, -20, side * 162], `${sName} Bogie Boomerang Gusset`, '#38bdf8', () => [
+        ...makeBoomerangPlate(bogieGussetPts, 0, 3.5, [59, 130, 246])
+      ]);
+      addRover([0, 28, zB - side * 12], [0, -20, side * 115], '', '#38bdf8', () => [
+        ...makeBoomerangPlate(bogieGussetPts, 0, 3.5, [37, 99, 235])
+      ]);
+
+      // 4WS Corner Units (Front + Rear) + Middle Fixed Unit
+      const wheelMounts = [
+        { tag: `${sName}F`, x: 282, y: -3,   z: zR, zExp: side * 70,  steered: true },
+        { tag: `${sName}M`, x: -4,  y: -133, z: zB, zExp: side * 135, steered: false },
+        { tag: `${sName}R`, x: -259,y: -3,   z: zB, zExp: side * 135, steered: true }
+      ];
+      for (const m of wheelMounts) {
+        if (m.steered) {
+          addRover([m.x, m.y + 15, m.z], [0, 75, m.zExp], `${m.tag} MG996R`, '#4ade80', () => [
+            ...makeBox(0, 0, 0, 40, 42, 20, [22, 163, 74])
+          ]);
+          addRover([m.x, m.y - 45, m.z], [0, -45, m.zExp], '', '#60a5fa', () => [
+            ...makeCylinder(0, 20, 0, 10, 8, 14, 'y', [234, 179, 8]),
+            ...makeBox(0, -10, -side * 10, 24, 48, 14, [37, 99, 235])
+          ]);
+        }
+        const wy = m.steered ? m.y - 88 : m.y - 12;
+        addRover([m.x, wy, m.z + side * 10], [0, -45, m.zExp + side * 25], '', '#38bdf8', () => [
+          ...makeBox(0, 0, 0, 44, 50, 4, [59, 130, 246])
+        ]);
+        addRover([m.x, wy, m.z - side * 18], [0, -45, m.zExp - side * 45], '', '#94a3b8', () => [
+          ...makeCylinder(0, 0, 0, 17, 52, 14, 'z', [71, 85, 105]),
+          ...makeCylinder(0, 0, side * 32, 3, 24, 10, 'z', [226, 232, 240])
+        ]);
+        addRover([m.x, wy, m.z + side * 62], [0, -45, m.zExp + side * 130], `${m.tag} Wheel`, '#fb923c', () => [
+          ...makeCylinder(0, 0, 0, 75, 90, 20, 'z', [51, 65, 85], 0.55),
+          ...makeCylinder(0, 0, 0, 36, 92, 14, 'z', [100, 116, 139], 0.78)
+        ]);
+      }
+    }
+
+    let targetT = 0.60, currentT = 0.60, showLabels = true;
+    const slider = document.getElementById('explodeSlider');
+    const pctDisp = document.getElementById('pct-disp');
+    slider.addEventListener('input', e => { targetT = parseFloat(e.target.value) / 100; });
+    function setTarget(val) { targetT = val / 100; slider.value = val; }
+    function toggleLabels() { showLabels = !showLabels; }
+    function setMode(mode) {
+      activeMode = mode;
+      document.getElementById('btn-mode-joint').classList.toggle('active', mode === 'joint');
+      document.getElementById('btn-mode-bogie').classList.toggle('active', mode === 'bogie');
+      document.getElementById('btn-mode-rover').classList.toggle('active', mode === 'rover');
+      showLabels = (mode !== 'rover');
+      resetView();
+    }
+
+    function project(p) {
+      const x = p[0] - cam.target[0], y = p[1] - cam.target[1], z = p[2] - cam.target[2];
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+      const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+      const cz = cam.dist - z2;
+      if (cz < 15) return null;
+      const fov = Math.min(W, H) * 0.95;
+      return { sx: W / 2 + (x1 * fov) / cz, sy: H / 2 - (y2 * fov) / cz, z: cz };
+    }
+
+    function drawLine3D(p1, p2, color, width = 1.4, dashed = false) {
+      const a = project(p1), b = project(p2);
+      if (!a || !b) return;
+      ctx.save();
+      ctx.strokeStyle = color; ctx.lineWidth = width;
+      if (dashed) ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      currentT += (targetT - currentT) * Math.min(1, dt * 8);
+      pctDisp.textContent = `${Math.round(currentT * 100)}%`;
+
+      ctx.fillStyle = '#0b1120';
+      ctx.fillRect(0, 0, W, H);
+
+      const gy = activeMode === 'rover' ? -250 : -115;
+      const gs = activeMode === 'rover' ? 500 : 250;
+      const step = activeMode === 'rover' ? 100 : 50;
+      for (let g = -gs; g <= gs; g += step) {
+        drawLine3D([g, gy, -gs], [g, gy, gs], g === 0 ? 'rgba(56,189,248,0.26)' : 'rgba(30,41,59,0.65)', 1);
+        drawLine3D([-gs, gy, g], [gs, gy, g], g === 0 ? 'rgba(56,189,248,0.26)' : 'rgba(30,41,59,0.65)', 1);
+      }
+
+      const activeList = activeMode === 'joint' ? jointParts : (activeMode === 'bogie' ? bogieParts : roverParts);
+      const drawList = [], labelAnchors = [];
+
+      for (const part of activeList) {
+        const px = part.base[0] + part.offset[0] * currentT;
+        const py = part.base[1] + part.offset[1] * currentT;
+        const pz = part.base[2] + part.offset[2] * currentT;
+        if (showLabels && part.label) {
+          const lp = project([px, py, pz]);
+          if (lp) labelAnchors.push({ text: part.label, color: part.labelColor, sx: lp.sx, sy: lp.sy });
+        }
+        for (const f of part.faces) {
+          const wVerts = f.verts.map(v => [v[0] + px, v[1] + py, v[2] + pz]);
+          const pVerts = [];
+          let valid = true, zSum = 0;
+          for (const wv of wVerts) {
+            const pv = project(wv);
+            if (!pv) { valid = false; break; }
+            pVerts.push(pv); zSum += pv.z;
+          }
+          if (!valid) continue;
+          const n = norm(cross(sub(wVerts[1], wVerts[0]), sub(wVerts[2], wVerts[0])));
+          drawList.push({ pVerts, zAvg: zSum / wVerts.length, fill: shadeColor(f.color, n, f.alpha), stroke: f.stroke });
+        }
+      }
+
+      drawList.sort((a, b) => b.zAvg - a.zAvg);
+      for (const poly of drawList) {
+        ctx.beginPath();
+        ctx.moveTo(poly.pVerts[0].sx, poly.pVerts[0].sy);
+        for (let i = 1; i < poly.pVerts.length; i++) ctx.lineTo(poly.pVerts[i].sx, poly.pVerts[i].sy);
+        ctx.closePath();
+        ctx.fillStyle = poly.fill; ctx.fill();
+        if (poly.stroke) { ctx.strokeStyle = poly.stroke; ctx.lineWidth = 0.7; ctx.stroke(); }
+      }
+
+      if (activeMode === 'joint') {
+        drawLine3D([0, 0, -140], [0, 0, 260], '#fde047', 1.7, true);
+        for (const [bx, by] of boltPts) {
+          drawLine3D([bx, by, -135], [bx, by, 125], '#fde047', 1.2, true);
+        }
+      } else if (activeMode === 'bogie') {
+        drawLine3D([0, 0, -255], [0, 0, 165], '#fde047', 1.7, true);
+        for (const [bx, by] of bBoltPts) {
+          drawLine3D([bx, by, -115], [bx, by, 130], '#fde047', 1.2, true);
+        }
+      } else {
+        drawLine3D([0, 60, 0], [0, 96 + 125 * currentT, 0], '#fde047', 1.6, true);
+        for (const side of [-1, 1]) {
+          drawLine3D([71, 25, side * 125], [71, 25, side * (165 + 100 * currentT)], '#fde047', 1.5, true);
+          drawLine3D([-110, -37 - 20 * currentT, side * (165 + 70 * currentT)], [-110, -37 - 20 * currentT, side * (202 + 165 * currentT)], '#fde047', 1.5, true);
+        }
+      }
+
+      if (showLabels) {
+        ctx.font = '10.5px monospace';
+        ctx.textBaseline = 'middle';
+        for (const lbl of labelAnchors) {
+          const tw = ctx.measureText(lbl.text).width;
+          const bx = lbl.sx - (tw + 8) / 2, by = lbl.sy - 9;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+          ctx.strokeStyle = lbl.color; ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(bx, by, tw + 8, 18, 4) : ctx.rect(bx, by, tw + 8, 18);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillText(lbl.text, bx + 4, lbl.sy);
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

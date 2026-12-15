@@ -1,0 +1,2 @@
+update,total_steps,mean_reward,best_reward,mean_slip,slip_pred_mse,mean_fwd_speed_mps,pg_loss,v_loss,entropy,sps,elapsed_s
+1,64,-0.65509,-1000000000.00000,0.74152,0.18911,0.16872,-0.13675,45.90787,6.81547,18,3.5

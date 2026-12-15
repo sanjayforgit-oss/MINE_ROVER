@@ -1,0 +1,72 @@
+units("mm")
+
+# =========================================================================
+# M.I.N.E.R.S. Middle Bogie Motor Nut Mount Plate + 25.2 deg Rod Sleeve
+# - Plumb vertical 5mm faceplate (54 x 62 mm) for 12V 150RPM motor + front nut
+# - Flat motor roof at Z = +14.0mm behind faceplate (zero gearbox interference)
+# - Heavy-duty 25.2 deg sloped 13.4x13.4mm rod socket sleeve (54mm deep)
+#   aligned coaxially with bogie apex (-110, -27) -> (-25.5, -66.7)
+# - Half-length top_gusset (27mm) & extended bot_gusset (40mm) aligned at 25.2 deg
+# - 2x M4 (4.3mm) cross-bolt clamp holes to lock onto the bogie front leg
+# =========================================================================
+
+# 1. Curved-Bottom Vertical Motor Faceplate (wheel/nut on +Y side, motor on -Y side)
+faceplate_top  = box(54.0, 5.0, 37.0) | move(0.0, 0.0, 12.5)
+faceplate_disc = cyl(25.0, 5.0, axis=y) | move(0.0, 0.0, -6.0)
+
+# 2. Top Structural Bridge (flat bottom at Z = +14.0mm, top at Z = +52.0mm to eliminate V-notch)
+top_bridge = box(54.0, 26.4, 38.0) | move(0.0, -10.7, 33.0)
+
+# 3. Side Stiffening Ribs flanking the 37mm motor gearbox (42mm clear span, ending at Z = -6.0mm)
+rib_left  = box(6.0, 18.0, 29.0) | move(-24.0, -11.5, 8.5)
+rib_right = box(6.0, 18.0, 29.0) | move( 24.0, -11.5, 8.5)
+
+# 4. 25.2 deg Angled 13x13mm Rod Socket Sleeve (coaxial with bogie front leg)
+rod_sleeve = box(54.0, 26.4, 26.4)
+  | rot(0.0, 25.2, 0.0)
+  | move(-20.0, -10.7, 44.6)
+
+# 5. Half-Length (27mm) Top & Extended (40mm) Bottom Reinforcements at 25.2 deg
+top_gusset = box(27.0, 18.0, 6.0) | move(13.5, 0.0,  16.0) | rot(0.0, 25.2, 0.0) | move(-20.0, -10.7, 44.6)
+bot_gusset = box(40.0, 18.0, 6.0) | move( 7.0, 0.0, -16.0) | rot(0.0, 25.2, 0.0) | move(-20.0, -10.7, 44.6)
+
+solid_body = faceplate_top
+  | union(faceplate_disc)
+  | union(top_bridge)
+  | union(rib_left)
+  | union(rib_right)
+  | union(rod_sleeve)
+  | union(top_gusset)
+  | union(bot_gusset)
+
+# --- CUTOUTS ---
+# A. 13.4x13.4mm Hollow Steel Rod Slip-Fit Pocket (25.2 deg)
+rod_pocket = box(58.0, 13.4, 13.4)
+  | rot(0.0, 25.2, 0.0)
+  | move(-21.5, -10.7, 45.3)
+
+# B. 2x M4 (4.3mm) Horizontal Clamp Bolt Holes through Rod Sleeve (along 25.2 deg axis)
+clamp_hole_1 = cyl(2.15, 36.0, axis=y) | move( 10.0, 0.0, 0.0) | rot(0.0, 25.2, 0.0) | move(-21.5, -10.7, 45.3)
+clamp_hole_2 = cyl(2.15, 36.0, axis=y) | move(-10.0, 0.0, 0.0) | rot(0.0, 25.2, 0.0) | move(-21.5, -10.7, 45.3)
+
+# C. Motor Center Threaded Collar Hole (12.5mm dia) + 2x M3 Anti-Rotation Holes (3.3mm dia, +-15.5mm)
+collar_hole = cyl(6.25, 16.0, axis=y) | move(0.0, 0.0, -6.0)
+m3_top      = cyl(1.65, 16.0, axis=y) | move(0.0, 0.0,  9.5)
+m3_bot      = cyl(1.65, 16.0, axis=y) | move(0.0, 0.0, -21.5)
+
+# D. Flat Motor Placement Pocket (42mm wide x Z <= +14.0mm) + Curved Top Ledge Arch
+motor_flat_clear = box(42.0, 46.0, 45.0) | move(0.0, -25.5, -8.5)
+motor_arch_cut   = cyl(20.5, 46.0, axis=y) | move(0.0, -25.5, 3.0)
+
+final_part = solid_body
+  | diff(rod_pocket)
+  | diff(clamp_hole_1)
+  | diff(clamp_hole_2)
+  | diff(collar_hole)
+  | diff(m3_top)
+  | diff(m3_bot)
+  | diff(motor_flat_clear)
+  | diff(motor_arch_cut)
+  | mat("motor_mount_blue", color=(0.20, 0.55, 0.90), roughness=0.35)
+
+final_part

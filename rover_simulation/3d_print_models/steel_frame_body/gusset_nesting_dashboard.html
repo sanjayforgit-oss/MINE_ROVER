@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>M.I.N.E.R.S. Gusset Sheet Nesting Dashboard (DXF Export)</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #e2e8f0; display: flex; height: 100vh; overflow: hidden; }
+    .sidebar {
+      width: 340px; background: #1e293b; border-right: 1px solid #334155;
+      padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
+    }
+    h1 { font-size: 16px; margin: 0; color: #38bdf8; letter-spacing: 0.3px; }
+    .sub { font-size: 12px; color: #94a3b8; margin-top: 4px; line-height: 1.4; }
+    .card {
+      background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 12px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .card-title { font-size: 12px; font-weight: 700; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.6px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+    label { font-size: 12px; color: #cbd5e1; display: flex; flex-direction: column; gap: 4px; }
+    input[type="number"], select {
+      background: #1e293b; border: 1px solid #475569; color: #f8fafc; border-radius: 5px;
+      padding: 6px 8px; font-size: 13px; width: 100%;
+    }
+    input[type="range"] { width: 100%; accent-color: #38bdf8; }
+    button {
+      border: none; border-radius: 6px; padding: 8px 10px; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: 0.15s; color: #f8fafc; background: #334155;
+    }
+    button:hover { background: #475569; }
+    .btn-rocker { background: #0284c7; } .btn-rocker:hover { background: #0369a1; }
+    .btn-bogie  { background: #d97706; } .btn-bogie:hover  { background: #b45309; }
+    .btn-save   { background: #16a34a; font-size: 14px; padding: 11px; } .btn-save:hover { background: #15803d; }
+    .btn-danger { background: #dc2626; } .btn-danger:hover { background: #b91c1c; }
+    .part-list {
+      max-height: 170px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
+    }
+    .part-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 8px; border-radius: 5px; background: #1e293b; font-size: 12px; cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .part-item.active { border-color: #38bdf8; background: #0c4a6e; }
+    .badge {
+      padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700;
+    }
+    .badge-r { background: #0369a1; color: #e0f2fe; }
+    .badge-b { background: #b45309; color: #fef3c7; }
+    .canvas-wrap {
+      flex: 1; position: relative; display: flex; align-items: center; justify-content: center;
+      background: #0b1120; overflow: hidden;
+    }
+    canvas { background: #0f172a; box-shadow: 0 12px 40px rgba(0,0,0,0.6); cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    .hud {
+      position: absolute; top: 14px; left: 16px; background: rgba(15, 23, 42, 0.88);
+      border: 1px solid #334155; border-radius: 8px; padding: 8px 12px; font-size: 12px;
+      pointer-events: none; line-height: 1.5;
+    }
+    .status-ok { color: #4ade80; font-weight: 600; }
+    .status-warn { color: #f87171; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <div>
+      <h1>Gusset Sheet Nesting</h1>
+      <div class="sub">Drag parts to move, rotate with slider/buttons, add Rocker or Bogie plates, then click <b>Save DXF</b>.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Sheet Size (mm) & Grid</div>
+      <div class="row">
+        <label>Width (mm)<input id="sheetW" type="number" value="320" min="100" max="1500" step="10"></label>
+        <label>Height (mm)<input id="sheetH" type="number" value="360" min="100" max="1500" step="10"></label>
+      </div>
+      <div class="row">
+        <label>Snap Grid
+          <select id="snapGrid">
+            <option value="0">Off (Free)</option>
+            <option value="1">1 mm</option>
+            <option value="5" selected>5 mm</option>
+            <option value="10">10 mm</option>
+          </select>
+        </label>
+        <label>Used Height
+          <input id="usedHeight" type="text" readonly value="-" style="color:#38bdf8;font-weight:700;">
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Add / Manage Parts</div>
+      <div class="row">
+        <button class="btn-rocker" onclick="addPart('rocker')">+ Add Rocker</button>
+        <button class="btn-bogie"  onclick="addPart('bogie')">+ Add Bogie</button>
+      </div>
+      <div id="partList" class="part-list"></div>
+      <div class="row">
+        <button onclick="duplicateSelected()">Duplicate</button>
+        <button class="btn-danger" onclick="deleteSelected()">Delete</button>
+        <button onclick="resetDefault()">Reset 8</button>
+      </div>
+    </div>
+
+    <div class="card" id="inspectorCard">
+      <div class="card-title">Selected Part Transform</div>
+      <div class="row">
+        <label>X (mm)<input id="selX" type="number" step="1"></label>
+        <label>Y (mm)<input id="selY" type="number" step="1"></label>
+        <label>Angle (°)<input id="selAng" type="number" step="1"></label>
+      </div>
+      <input id="selAngSlider" type="range" min="-180" max="180" step="1" value="0">
+      <div class="row">
+        <button onclick="rotateSelected(-90)">-90°</button>
+        <button onclick="rotateSelected(-15)">-15°</button>
+        <button onclick="rotateSelected(15)">+15°</button>
+        <button onclick="rotateSelected(90)">+90°</button>
+      </div>
+    </div>
+
+    <button class="btn-save" onclick="exportDXF()">Save New DXF File</button>
+  </div>
+
+  <div class="canvas-wrap" id="canvasWrap">
+    <div class="hud" id="hud"></div>
+    <canvas id="sheetCanvas"></canvas>
+  </div>
+
+  <script>
+    // Exact geometry from rocker_apex_gusset_plate.dxf & bogie_apex_gusset_plate.dxf
+    const TEMPLATES = {
+      rocker: {
+        name: 'Rocker Apex',
+        color: '#38bdf8',
+        fill: 'rgba(56, 189, 248, 0.18)',
+        poly: [
+          [-8, 56], [8, 56], [10, 12], [64, 0], [62, -15],
+          [0, -12], [-60, -28], [-65, -13], [-10, 10]
+        ],
+        holes: [
+          [0, 0, 7.0], [-18, 0, 2.65], [18, 0, 2.65],
+          [32, -4.2, 2.65], [54, -7.1, 2.65],
+          [-30, -10.3, 2.65], [-52, -17.8, 2.65],
+          [0, 32, 2.65], [0, 48, 2.65]
+        ]
+      },
+      bogie: {
+        name: 'Bogie Apex',
+        color: '#fbbf24',
+        fill: 'rgba(251, 191, 36, 0.18)',
+        poly: [
+          [-62, 22], [-65, 7], [0, -12], [46, -52], [56, -40], [10, 8]
+        ],
+        holes: [
+          [0, 0, 7.0], [-15.98, 8.28, 2.65], [15.98, -8.28, 2.65],
+          [28, -25, 2.65], [44, -40, 2.65],
+          [-30, 6.8, 2.65], [-52, 11.8, 2.65]
+        ]
+      }
+    };
+
+    let parts = [];
+    let selectedId = null;
+    let nextId = 1;
+    let dragState = null;
+
+    function resetDefault() {
+      parts = [];
+      nextId = 1;
+      // Clean initial 8-part layout inside 320x360mm
+      const init = [
+        { type: 'rocker', x: 80,  y: 55,  angle: 0 },
+        { type: 'rocker', x: 235, y: 55,  angle: 0 },
+        { type: 'rocker', x: 80,  y: 145, angle: 0 },
+        { type: 'rocker', x: 235, y: 145, angle: 0 },
+        { type: 'bogie',  x: 85,  y: 235, angle: 0 },
+        { type: 'bogie',  x: 235, y: 235, angle: 0 },
+        { type: 'bogie',  x: 85,  y: 315, angle: 0 },
+        { type: 'bogie',  x: 235, y: 315, angle: 0 },
+      ];
+      init.forEach(p => parts.push({ id: nextId++, ...p }));
+      selectedId = parts[0].id;
+      syncUI();
+      draw();
+    }
+
+    function addPart(type) {
+      const w = parseFloat(document.getElementById('sheetW').value) || 320;
+      const h = parseFloat(document.getElementById('sheetH').value) || 360;
+      const p = { id: nextId++, type, x: Math.round(w / 2), y: Math.round(h / 2), angle: 0 };
+      parts.push(p);
+      selectedId = p.id;
+      syncUI();
+      draw();
+    }
+
+    function duplicateSelected() {
+      const p = parts.find(q => q.id === selectedId);
+      if (!p) return;
+      const copy = { id: nextId++, type: p.type, x: p.x + 20, y: p.y + 20, angle: p.angle };
+      parts.push(copy);
+      selectedId = copy.id;
+      syncUI();
+      draw();
+    }
+
+    function deleteSelected() {
+      if (selectedId == null) return;
+      parts = parts.filter(q => q.id !== selectedId);
+      selectedId = parts.length ? parts[0].id : null;
+      syncUI();
+      draw();
+    }
+
+    function rotateSelected(delta) {
+      const p = parts.find(q => q.id === selectedId);
+      if (!p) return;
+      let a = ((p.angle + delta + 180) % 360 + 360) % 360 - 180;
+      p.angle = Math.round(a);
+      syncUI();
+      draw();
+    }
+
+    function transformPoint(pt, x, y, angleDeg) {
+      const rad = angleDeg * Math.PI / 180;
+      const c = Math.cos(rad), s = Math.sin(rad);
+      return [x + pt[0] * c - pt[1] * s, y + pt[0] * s + pt[1] * c];
+    }
+
+    function getTransformedPoly(p) {
+      return TEMPLATES[p.type].poly.map(pt => transformPoint(pt, p.x, p.y, p.angle));
+    }
+
+    function getBBox(poly) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const [x, y] of poly) {
+        if (x < minX) minX = x; if (y < minY) minY = y;
+        if (x > maxX) maxX = x; if (y > maxY) maxY = y;
+      }
+      return { minX, minY, maxX, maxY };
+    }
+
+    function pointInPoly(px, py, poly) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i], [xj, yj] = poly[j];
+        if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-9) + xi)) {
+          inside = !inside;
+        }
+      }
+      return inside;
+    }
+
+    function syncUI() {
+      const list = document.getElementById('partList');
+      list.innerHTML = '';
+      let maxY = 0;
+      let rCount = 0, bCount = 0;
+      parts.forEach((p, idx) => {
+        if (p.type === 'rocker') rCount++; else bCount++;
+        const bb = getBBox(getTransformedPoly(p));
+        if (bb.maxY > maxY) maxY = bb.maxY;
+        const div = document.createElement('div');
+        div.className = 'part-item' + (p.id === selectedId ? ' active' : '');
+        div.innerHTML = `<span>#${idx + 1} ${TEMPLATES[p.type].name}</span>
+          <span class="badge ${p.type === 'rocker' ? 'badge-r' : 'badge-b'}">${p.angle}°</span>`;
+        div.onclick = () => { selectedId = p.id; syncUI(); draw(); };
+        list.appendChild(div);
+      });
+
+      document.getElementById('usedHeight').value = parts.length ? `${Math.ceil(maxY)} mm` : '0 mm';
+
+      const sel = parts.find(q => q.id === selectedId);
+      const card = document.getElementById('inspectorCard');
+      card.style.opacity = sel ? '1' : '0.4';
+      if (sel) {
+        document.getElementById('selX').value = Math.round(sel.x);
+        document.getElementById('selY').value = Math.round(sel.y);
+        document.getElementById('selAng').value = Math.round(sel.angle);
+        document.getElementById('selAngSlider').value = Math.round(sel.angle);
+      }
+
+      const w = parseFloat(document.getElementById('sheetW').value) || 320;
+      const h = parseFloat(document.getElementById('sheetH').value) || 360;
+      let outOfBounds = 0;
+      for (const p of parts) {
+        const bb = getBBox(getTransformedPoly(p));
+        if (bb.minX < 0 || bb.minY < 0 || bb.maxX > w || bb.maxY > h) outOfBounds++;
+      }
+      document.getElementById('hud').innerHTML =
+        `<b>Sheet:</b> ${w} × ${h} mm &nbsp;|&nbsp; <b>Parts:</b> ${parts.length} (${rCount} Rocker, ${bCount} Bogie)<br>` +
+        (outOfBounds === 0
+          ? `<span class="status-ok">All parts inside sheet bounds</span>`
+          : `<span class="status-warn">${outOfBounds} part(s) outside sheet bounds!</span>`);
+    }
+
+    // Canvas rendering (DXF coordinates: X right, Y up from bottom-left)
+    const canvas = document.getElementById('sheetCanvas');
+    const ctx = canvas.getContext('2d');
+    let scale = 1.8, pad = 28;
+
+    function computeCanvasScale() {
+      const wrap = document.getElementById('canvasWrap');
+      const w = parseFloat(document.getElementById('sheetW').value) || 320;
+      const h = parseFloat(document.getElementById('sheetH').value) || 360;
+      const maxW = wrap.clientWidth - 60;
+      const maxH = wrap.clientHeight - 60;
+      scale = Math.min(maxW / w, maxH / h);
+      canvas.width = Math.round(w * scale + pad * 2);
+      canvas.height = Math.round(h * scale + pad * 2);
+    }
+
+    function toCanvas(x, y, h) {
+      return [pad + x * scale, pad + (h - y) * scale];
+    }
+
+    function toSheet(cx, cy, h) {
+      return [(cx - pad) / scale, h - (cy - pad) / scale];
+    }
+
+    function draw() {
+      computeCanvasScale();
+      const w = parseFloat(document.getElementById('sheetW').value) || 320;
+      const h = parseFloat(document.getElementById('sheetH').value) || 360;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Sheet background & grid (10mm)
+      const [sx0, sy0] = toCanvas(0, h, h);
+      ctx.fillStyle = '#091020';
+      ctx.fillRect(sx0, sy0, w * scale, h * scale);
+
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx <= w; gx += 10) {
+        const [cx, _] = toCanvas(gx, 0, h);
+        ctx.beginPath(); ctx.moveTo(cx, sy0); ctx.lineTo(cx, sy0 + h * scale); ctx.stroke();
+      }
+      for (let gy = 0; gy <= h; gy += 10) {
+        const [_, cy] = toCanvas(0, gy, h);
+        ctx.beginPath(); ctx.moveTo(sx0, cy); ctx.lineTo(sx0 + w * scale, cy); ctx.stroke();
+      }
+
+      // Sheet border
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sx0, sy0, w * scale, h * scale);
+
+      // Draw each gusset
+      parts.forEach((p, idx) => {
+        const tpl = TEMPLATES[p.type];
+        const poly = getTransformedPoly(p);
+        const bb = getBBox(poly);
+        const oob = bb.minX < 0 || bb.minY < 0 || bb.maxX > w || bb.maxY > h;
+        const isSel = p.id === selectedId;
+
+        ctx.beginPath();
+        poly.forEach((pt, i) => {
+          const [cx, cy] = toCanvas(pt[0], pt[1], h);
+          if (i === 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
+        });
+        ctx.closePath();
+        ctx.fillStyle = oob ? 'rgba(248, 113, 113, 0.25)' : tpl.fill;
+        ctx.fill();
+        ctx.strokeStyle = isSel ? '#ffffff' : (oob ? '#f87171' : tpl.color);
+        ctx.lineWidth = isSel ? 2.5 : 1.5;
+        ctx.stroke();
+
+        // Holes
+        tpl.holes.forEach(([hx, hy, hr]) => {
+          const [tx, ty] = transformPoint([hx, hy], p.x, p.y, p.angle);
+          const [cx, cy] = toCanvas(tx, ty, h);
+          ctx.beginPath();
+          ctx.arc(cx, cy, hr * scale, 0, Math.PI * 2);
+          ctx.fillStyle = '#091020';
+          ctx.fill();
+          ctx.strokeStyle = isSel ? '#fde047' : '#4ade80';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        });
+
+        // Label
+        const [lx, ly] = toCanvas(p.x, p.y, h);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 11px Segoe UI';
+        ctx.textAlign = 'center';
+        ctx.fillText(`#${idx + 1}`, lx, ly - 10 * scale);
+      });
+    }
+
+    // Mouse interaction
+    canvas.addEventListener('mousedown', e => {
+      const rect = canvas.getBoundingClientRect();
+      const h = parseFloat(document.getElementById('sheetH').value) || 360;
+      const [mx, my] = toSheet(e.clientX - rect.left, e.clientY - rect.top, h);
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i];
+        if (pointInPoly(mx, my, getTransformedPoly(p))) {
+          selectedId = p.id;
+          dragState = { id: p.id, offX: mx - p.x, offY: my - p.y };
+          syncUI();
+          draw();
+          return;
+        }
+      }
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (!dragState) return;
+      const rect = canvas.getBoundingClientRect();
+      const h = parseFloat(document.getElementById('sheetH').value) || 360;
+      const [mx, my] = toSheet(e.clientX - rect.left, e.clientY - rect.top, h);
+      const snap = parseFloat(document.getElementById('snapGrid').value) || 0;
+      let nx = mx - dragState.offX;
+      let ny = my - dragState.offY;
+      if (snap > 0) {
+        nx = Math.round(nx / snap) * snap;
+        ny = Math.round(ny / snap) * snap;
+      }
+      const p = parts.find(q => q.id === dragState.id);
+      if (p) {
+        p.x = nx; p.y = ny;
+        syncUI();
+        draw();
+      }
+    });
+
+    window.addEventListener('mouseup', () => { dragState = null; });
+
+    // Input listeners
+    ['sheetW', 'sheetH'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => { syncUI(); draw(); });
+    });
+    ['selX', 'selY', 'selAng'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        const p = parts.find(q => q.id === selectedId);
+        if (!p) return;
+        p.x = parseFloat(document.getElementById('selX').value) || 0;
+        p.y = parseFloat(document.getElementById('selY').value) || 0;
+        p.angle = parseFloat(document.getElementById('selAng').value) || 0;
+        document.getElementById('selAngSlider').value = p.angle;
+        syncUI();
+        draw();
+      });
+    });
+    document.getElementById('selAngSlider').addEventListener('input', e => {
+      const p = parts.find(q => q.id === selectedId);
+      if (!p) return;
+      p.angle = parseFloat(e.target.value) || 0;
+      document.getElementById('selAng').value = p.angle;
+      syncUI();
+      draw();
+    });
+    window.addEventListener('resize', draw);
+
+    // DXF Exporter
+    function exportDXF() {
+      const w = parseFloat(document.getElementById('sheetW').value) || 320;
+      const h = parseFloat(document.getElementById('sheetH').value) || 360;
+      const out = ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES'];
+
+      const addLine = (layer, x1, y1, x2, y2) => {
+        out.push('0', 'LINE', '8', layer, '10', x1.toFixed(4), '20', y1.toFixed(4), '30', '0.0',
+                 '11', x2.toFixed(4), '21', y2.toFixed(4), '31', '0.0');
+      };
+      const addCircle = (layer, cx, cy, r) => {
+        out.push('0', 'CIRCLE', '8', layer, '10', cx.toFixed(4), '20', cy.toFixed(4), '30', '0.0', '40', r.toFixed(4));
+      };
+
+      // Sheet border
+      addLine('SHEET_OUTLINE', 0, 0, w, 0);
+      addLine('SHEET_OUTLINE', w, 0, w, h);
+      addLine('SHEET_OUTLINE', w, h, 0, h);
+      addLine('SHEET_OUTLINE', 0, h, 0, 0);
+
+      // Gussets
+      for (const p of parts) {
+        const tpl = TEMPLATES[p.type];
+        const poly = getTransformedPoly(p);
+        for (let i = 0; i < poly.length; i++) {
+          const a = poly[i], b = poly[(i + 1) % poly.length];
+          addLine('CUT_OUTER', a[0], a[1], b[0], b[1]);
+        }
+        for (const [hx, hy, hr] of tpl.holes) {
+          const [tx, ty] = transformPoint([hx, hy], p.x, p.y, p.angle);
+          addCircle('CUT_HOLES', tx, ty, hr);
+        }
+      }
+
+      out.push('0', 'ENDSEC', '0', 'EOF');
+      const blob = new Blob([out.join('\n')], { type: 'application/dxf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `all_gussets_nested_${w}x${h}mm.dxf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    resetDefault();
+  </script>
+</body>
+</html>

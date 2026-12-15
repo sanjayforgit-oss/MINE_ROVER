@@ -1,0 +1,76 @@
+units("mm")
+
+# M.I.N.E.R.S. ZERO-INTERFERENCE REINFORCED C-Shaped 4WS Steering Knuckle (PETG/ABS)
+# Verified against servo_saddle_front_7p5deg.stl, MG996R, 25T Metal Horn, 608ZZ, and REES52 37mm Gearbox:
+#   - Top Arm (Z=+41mm, bottom at +36.5mm): clears MG996R case (+32mm) & holds 25T Metal Horn (+32..+36.5mm)
+#   - Inner-Race Boss (Z=-23.5mm, top at -22.0mm): kisses 608ZZ inner race cleanly with 0 overlap
+#   - Spine shifted to Y=-35mm: clears Saddle Bracket across full +-45 deg steering sweep
+#   - Step Bridge raised above Z=-100mm: clears REES52 37mm gearbox (top at -106.5mm) by 6.5mm+
+
+# 1. Top Horn Arm (Z=+43mm, 9mm thick -> Z=[+38.5, +47.5], reaches Y=-42.5mm)
+top_arm  = box(32.0, 51.0, 9.0)  | move(0.0, -22.5, 43.0)
+top_disc = cyl(15.0, 9.0, axis=z) | move(0.0, 0.0, 43.0)
+
+# 2. Heavy Bottom Kingpin Arm (Z=-31mm, 12mm thick -> Z=[-37, -25]) + 12mm Inner-Race Boss (Z=[-25, -22])
+bot_arm         = box(34.0, 51.0, 12.0) | move(0.0, -22.5, -31.0)
+bot_disc        = cyl(16.0, 12.0, axis=z) | move(0.0, 0.0, -31.0)
+inner_race_boss = cyl(6.0, 3.0, axis=z)   | move(0.0, 0.0, -23.5)
+
+# 3. Reinforced U-Channel Spine at Y=-42.5mm (clears Saddle Bracket & rod sleeve at +-45 deg!)
+spine_web   = box(34.0, 12.0, 148.0) | move(0.0, -42.5, -26.5)
+spine_rib_l = box(7.0, 12.0, 144.0)  | move(-13.5, -52.5, -26.5)
+spine_rib_r = box(7.0, 12.0, 144.0)  | move( 13.5, -52.5, -26.5)
+
+# 4. Top & Bottom Kingpin Arm Gusset Ribs (strictly behind Y=-33.5mm -> 0 collision at +-45 deg!)
+bot_rib_l = box(7.0, 14.0, 24.0) | move(-13.5, -40.5, -47.0)
+bot_rib_r = box(7.0, 14.0, 24.0) | move( 13.5, -40.5, -47.0)
+top_rib_l = box(7.0, 14.0, 18.0) | move(-13.5, -40.5,  30.0)
+top_rib_r = box(7.0, 14.0, 18.0) | move( 13.5, -40.5,  30.0)
+
+# 5. Heavy Lower Transition (above Z=-100mm to clear 37mm gearbox!) + Curved-Bottom 8mm Motor Flange + Side Buttresses
+step_bridge      = box(57.0, 28.0, 22.0) | move(0.0, -35.0, -89.0)
+motor_plate_top  = box(58.0,  8.0, 30.0) | move(0.0, -21.0, -110.0)
+motor_plate_disc = cyl(25.0,  8.0, axis=y) | move(0.0, -21.0, -125.0)
+buttress_l       = box( 8.0, 22.0, 32.0) | move(-24.5, -32.0, -110.0)
+buttress_r       = box( 8.0, 22.0, 32.0) | move( 24.5, -32.0, -110.0)
+
+solid_knuckle = top_arm
+  | union(top_disc)
+  | union(bot_arm)
+  | union(bot_disc)
+  | union(inner_race_boss)
+  | union(spine_web)
+  | union(spine_rib_l)
+  | union(spine_rib_r)
+  | union(bot_rib_l)
+  | union(bot_rib_r)
+  | union(top_rib_l)
+  | union(top_rib_r)
+  | union(step_bridge)
+  | union(motor_plate_top)
+  | union(motor_plate_disc)
+  | union(buttress_l)
+  | union(buttress_r)
+
+# --- CUTOUTS ---
+horn_center = cyl(3.25, 14.0, axis=z) | move(0.0, 0.0, 43.0)
+h1 = cyl(1.6, 14.0, axis=z) | move( 7.0,  0.0, 43.0)
+h2 = cyl(1.6, 14.0, axis=z) | move(-7.0,  0.0, 43.0)
+h3 = cyl(1.6, 14.0, axis=z) | move( 0.0,  7.0, 43.0)
+h4 = cyl(1.6, 14.0, axis=z) | move( 0.0, -7.0, 43.0)
+
+kingpin_hole = cyl(4.1, 20.0, axis=z) | move(0.0, 0.0, -29.0)
+
+motor_bore     = cyl(6.25, 16.0, axis=y) | move(0.0, -21.0, -125.0)
+mot_m3_1       = cyl(1.65, 16.0, axis=y) | move(-9.0, -21.0, -125.0)
+mot_m3_2       = cyl(1.65, 16.0, axis=y) | move( 9.0, -21.0, -125.0)
+motor_arch_cut = cyl(20.5, 36.0, axis=y) | move(0.0, -43.0, -104.0)
+
+final_knuckle_reinforced = solid_knuckle
+  | diff(horn_center)
+  | diff(h1) | diff(h2) | diff(h3) | diff(h4)
+  | diff(kingpin_hole)
+  | diff(motor_bore) | diff(mot_m3_1) | diff(mot_m3_2) | diff(motor_arch_cut)
+  | mat("c_knuckle_reinforced_petg", color=(0.12, 0.55, 0.95), roughness=0.40)
+
+final_knuckle_reinforced

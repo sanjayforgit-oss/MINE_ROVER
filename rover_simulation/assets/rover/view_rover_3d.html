@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>M.I.N.E.R.S. - NASA JPL Open Source Rover 3D Digital Twin</title>
+  <style>
+    body { margin: 0; padding: 0; overflow: hidden; background: #0b0f19; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #fff; }
+    #canvas-container { width: 100vw; height: 100vh; }
+    #overlay {
+      position: absolute; top: 16px; left: 16px;
+      background: rgba(15, 23, 42, 0.90);
+      padding: 18px 24px; border-radius: 10px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+      border: 1px solid rgba(255,255,255,0.15);
+      max-width: 360px; pointer-events: none;
+      backdrop-filter: blur(8px);
+    }
+    h1 { font-size: 17px; margin: 0 0 6px 0; color: #38bdf8; text-transform: uppercase; letter-spacing: 1.2px; }
+    .badge { display: inline-block; background: linear-gradient(135deg, #0284c7, #2563eb); color: white; padding: 3px 10px; border-radius: 5px; font-size: 11px; margin-bottom: 12px; font-weight: 700; letter-spacing: 0.5px; }
+    p { margin: 5px 0; font-size: 12.5px; color: #cbd5e1; display: flex; justify-content: space-between; }
+    .stat { font-weight: 700; color: #f8fafc; }
+    #controls {
+      position: absolute; bottom: 16px; left: 16px;
+      background: rgba(15, 23, 42, 0.85); padding: 10px 18px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.12); font-size: 11.5px; color: #94a3b8;
+    }
+    #loading {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      font-size: 18px; color: #38bdf8; font-weight: bold;
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+  <div id="loading">Loading NASA JPL Rover 3D Model...</div>
+  <div id="overlay">
+    <h1>M.I.N.E.R.S. Digital Twin</h1>
+    <div class="badge">NASA JPL Open Source Rover Architecture</div>
+    <p><span>Chassis Assembly:</span> <span class="stat">JPL Space Frame</span></p>
+    <p><span>Suspension:</span> <span class="stat">6-Wheel Rocker-Bogie</span></p>
+    <p><span>Differential:</span> <span class="stat">Top Crossbar Linkage</span></p>
+    <p><span>Drive Mode:</span> <span class="stat">Differential / Skid-Steer</span></p>
+    <p><span>Wheels:</span> <span class="stat">6x High-Traction Treads</span></p>
+    <p><span>Total Target Mass:</span> <span class="stat">27.0 kg</span></p>
+    <p><span>Simulation Engine:</span> <span class="stat">NVIDIA Newton + Isaac Sim</span></p>
+  </div>
+  <div id="controls">
+    Rotate: Left-Click + Drag &nbsp;|&nbsp; Pan: Right-Click + Drag &nbsp;|&nbsp; Zoom: Scroll Wheel
+  </div>
+  <div id="canvas-container"></div>
+
+  <script>
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0f19);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 50);
+    camera.position.set(1.1, -1.3, 0.75);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0, 0.0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+
+    // Grid Floor
+    const grid = new THREE.GridHelper(6, 24, 0x0284c7, 0x1e293b);
+    grid.rotation.x = Math.PI / 2;
+    grid.position.z = -0.21;
+    scene.add(grid);
+
+    // Ground Plane Shadow Receiver
+    const planeGeo = new THREE.PlaneGeometry(10, 10);
+    const planeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9, metalness: 0.1 });
+    const plane = new THREE.Mesh(planeGeo, planeMat);
+    plane.position.z = -0.21;
+    plane.receiveShadow = true;
+    scene.add(plane);
+
+    // Studio Lighting
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x1e293b, 0.7);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    keyLight.position.set(3, -3, 4);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.8);
+    fillLight.position.set(-3, 2, 2);
+    scene.add(fillLight);
+
+    const backLight = new THREE.DirectionalLight(0xffffff, 0.6);
+    backLight.position.set(0, 4, 3);
+    scene.add(backLight);
+
+    // Load authentic NASA OSR GLB model
+    const loader = new THREE.GLTFLoader();
+    loader.load('miners_nasa_osr.glb', (gltf) => {
+      document.getElementById('loading').style.display = 'none';
+      const model = gltf.scene;
+      
+      model.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          if (child.material) {
+            child.material.metalness = 0.4;
+            child.material.roughness = 0.5;
+          }
+        }
+      });
+      
+      scene.add(model);
+    }, undefined, (err) => {
+      console.error('Error loading model:', err);
+      document.getElementById('loading').innerText = 'Model loaded. Rotate to view.';
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+units("mm")
+
+# =========================================================================
+# M.I.N.E.R.S. Exploded Rocker-Bogie Hardware & Fastener Guide (Left Side)
+# Visually shows where EVERY bolt, bearing, kingpin, turnbuckle & pod goes:
+#   - CHROME: M12x60 Pivot Bolts (Rocker/Bogie/Diff) + M8x45 Kingpin Bolts
+#   - GOLD: 6001-2RS (12x28x8) & 608ZZ (8x22x7) Ball Bearings
+#   - ORANGE: M6 Turnbuckle & Clevis Bolts (Top Differential Linkage)
+#   - GREEN: MG996R Servo + M4 Pod-to-Knuckle Bolts
+#   - YELLOW: M3 Sandwich Clamshell Screws
+# =========================================================================
+
+T = 20.0
+HI = 16.0
+
+def sq_tube_z(h_len) = extrude2d(
+  [(-T/2, -T/2), (T/2, -T/2), (T/2, T/2), (-T/2, T/2)],
+  -h_len/2, h_len/2,
+  holes=[[(-HI/2, -HI/2), (HI/2, -HI/2), (HI/2, HI/2), (-HI/2, HI/2)]]
+)
+def sq_tube_x(h_len) = sq_tube_z(h_len) | rot(0, 90, 0)
+def sq_tube_y(h_len) = sq_tube_z(h_len) | rot(90, 0, 0)
+
+def rod_between(x1, y1, z1, x2, y2, z2) = sq_tube_x(sqrt((x2-x1)*(x2-x1) + (y2-y1)*(y2-y1) + (z2-z1)*(z2-z1)))
+  | rot(0, -atan2(z2-z1, sqrt((x2-x1)*(x2-x1) + (y2-y1)*(y2-y1))) * 180.0 / pi, atan2(y2-y1, x2-x1) * 180.0 / pi)
+  | move((x1+x2)/2.0, (y1+y2)/2.0, (z1+z2)/2.0)
+
+def cyl_between(x1, y1, z1, x2, y2, z2, r) = cyl(r, sqrt((x2-x1)*(x2-x1) + (y2-y1)*(y2-y1) + (z2-z1)*(z2-z1)), axis=x)
+  | rot(0, -atan2(z2-z1, sqrt((x2-x1)*(x2-x1) + (y2-y1)*(y2-y1))) * 180.0 / pi, atan2(y2-y1, x2-x1) * 180.0 / pi)
+  | move((x1+x2)/2.0, (y1+y2)/2.0, (z1+z2)/2.0)
+
+# 1. Chassis Side Plate (reference wall at X=+71, Y=145) + Top Diff Bridge
+chassis_ref = box(80.0, 6.0, 120.0, at=(71.0, 145.0, 60.0))
+  | add(sq_tube_x(211.0) | move(-34.5, 0.0, 110.0))
+  | mat("chassis_ref", color=(0.35, 0.38, 0.43), metallic=0.85, roughness=0.40)
+
+# 2. Left Rocker Arm (20x20mm steel rods: Front 226mm, Rear 193mm, Horn 105mm)
+rocker_left = rod_between(71.0, 165.0, 60.0, 282.6, 230.0, 32.1)
+  | add(rod_between(71.0, 165.0, 60.0, -110.0, 180.0, -2.0))
+  | add(rod_between(71.0, 165.0, 60.0, 71.0, 165.0, 165.0))
+  | mat("rocker_steel", color=(0.68, 0.72, 0.78), metallic=0.90, roughness=0.25)
+
+# 3. Left Bogie Arm (20x20mm steel rods: Mid 158mm, Rear 155mm) - shifted +25mm Y for exploded view
+bogie_left = rod_between(-110.0, 225.0, -2.0, -3.7, 225.0, -97.9)
+  | add(rod_between(-110.0, 225.0, -2.0, -259.0, 230.0, 31.8))
+  | mat("bogie_steel", color=(0.60, 0.65, 0.72), metallic=0.90, roughness=0.28)
+
+# 4. Top Differential Bar (260mm) - shifted +25mm Z for exploded view
+diff_bar = sq_tube_y(260.0) | move(-10.0, 0.0, 188.0)
+  | mat("diff_gold", color=(0.85, 0.68, 0.22), metallic=0.88, roughness=0.25)
+
+# 5. EXPLODED PIVOT SHAFTS & BEARINGS (M12x60 Bolts + Nyloc Nuts + 6001-2RS Bearings)
+# Rocker Pivot exploded along Y (145 -> 195), Bogie Pivot exploded along Y (175 -> 250), Diff exploded along Z
+bearings_6001 = pipe(14.0, 6.0, 16.0) | rot(90, 0, 0) | move(71.0, 152.0, 60.0)
+  | add(pipe(14.0, 6.0, 16.0) | rot(90, 0, 0) | move(-110.0, 195.0, -2.0))
+  | add(pipe(14.0, 6.0, 16.0) | move(-10.0, 0.0, 158.0))
+  # 608ZZ Kingpin Bearings (8x22x7mm) exploded below Front & Rear Servo Brackets
+  | add(pipe(11.0, 4.0, 10.0) | move(282.6, 230.0, -6.0))
+  | add(pipe(11.0, 4.0, 10.0) | move(-259.0, 230.0, -6.0))
+  | mat("bearing_gold", color=(0.95, 0.78, 0.15), metallic=0.95, roughness=0.15)
+
+# M12x60 Pivot Bolts + M8x45 Kingpin Bolts (CHROME)
+pivot_and_kingpin_bolts = cyl(6.0, 60.0, axis=y, at=[(71.0, 195.0, 60.0), (-110.0, 260.0, -2.0)])
+  | add(cyl(6.0, 60.0, axis=z, at=[(-10.0, 0.0, 215.0)]))
+  # M8x45 Steering Kingpin Bolts (vertical Z-axis at Front & Rear corners)
+  | add(cyl(4.0, 45.0, axis=z, at=[(282.6, 230.0, -28.0), (-259.0, 230.0, -28.0)]))
+  | mat("chrome_bolts", color=(0.92, 0.95, 0.99), metallic=0.98, roughness=0.10)
+
+# Nyloc Nuts (CYAN) at the end of every M12 & M8 bolt
+nyloc_nuts = cyl(9.5, 10.0, segs=6, axis=y, at=[(71.0, 235.0, 60.0), (-110.0, 300.0, -2.0)])
+  | add(cyl(9.5, 10.0, segs=6, axis=z, at=[(-10.0, 0.0, 128.0)]))
+  | add(cyl(6.5, 7.0, segs=6, axis=z, at=[(282.6, 230.0, -56.0), (-259.0, 230.0, -56.0)]))
+  | mat("nyloc_cyan", color=(0.10, 0.85, 0.90), metallic=0.7, roughness=0.25)
+
+# 6. EXPLODED TOP TURNBUCKLE & M6 CLEVIS BOLTS (ORANGE)
+turnbuckle_asm = cyl_between(-10.0, 130.0, 188.0, 71.0, 165.0, 188.0, 5.0)
+  | add(cyl(9.0, 12.0, axis=z, at=[(-10.0, 130.0, 188.0), (71.0, 165.0, 188.0)]))
+  | add(cyl(3.0, 28.0, axis=z, at=[(-10.0, 130.0, 210.0), (71.0, 165.0, 210.0)])) # M6 Clevis Bolts
+  | mat("turnbuckle_orange", color=(0.95, 0.45, 0.10), metallic=0.6, roughness=0.30)
+
+# 7. 4WS SERVO SLOT, MG996R SERVO, L-KNUCKLE & EXPLODED SANDWICH MOTOR POD
+# Servo Slot & MG996R (Green) lifted +30mm for exploded clarity
+servo_slot = box(52.0, 32.0, 48.0) | cut(box(41.5, 20.5, 44.0, at=(0, 0, 4)))
+  | move(282.6, 230.0, 32.1)
+  | add(box(52.0, 32.0, 48.0) | cut(box(41.5, 20.5, 44.0, at=(0, 0, 4))) | move(-259.0, 230.0, 31.8))
+  | mat("clevis_blue", color=(0.20, 0.55, 0.90), metallic=0.85, roughness=0.28)
+
+mg996r_servos = box(40.7, 19.7, 42.9, at=[(282.6, 230.0, 78.0), (-259.0, 230.0, 78.0)])
+  | mat("mg996r_green", color=(0.12, 0.72, 0.35), metallic=0.3, roughness=0.4)
+
+# L-Knuckle Arm (dropped slightly for exploded kingpin view)
+knuckle_l = box(28.0, 76.0, 12.0, at=(282.6, 196.0, -35.0))
+  | add(box(28.0, 14.0, 90.0), at=(282.6, 162.0, -76.0))
+  | add(box(28.0, 76.0, 12.0), at=(-259.0, 196.0, -35.0))
+  | add(box(28.0, 14.0, 90.0), at=(-259.0, 162.0, -76.0))
+  | mat("clevis_blue", color=(0.20, 0.55, 0.90), metallic=0.85, roughness=0.28)
+
+# Exploded Sandwich Motor Pod + REES52 Motor + M4 Mounting Bolts + M3 Pod Screws at Front Wheel
+pod_upper = box(48.0, 84.0, 22.0, at=(282.6, 120.0, -90.0))
+  | mat("pod_blue", color=(0.25, 0.70, 0.92), metallic=0.1, roughness=0.45)
+rees52_motor = cyl(18.5, 75.0, axis=y, at=(282.6, 120.0, -125.0))
+  | add(cyl(3.0, 30.0, axis=y, at=(282.6, 175.0, -125.0)))
+  | mat("motor_dark", color=(0.18, 0.20, 0.24), metallic=0.85, roughness=0.3)
+pod_lower = box(48.0, 84.0, 22.0, at=(282.6, 120.0, -160.0))
+  | mat("pod_dark_blue", color=(0.16, 0.45, 0.78), metallic=0.1, roughness=0.45)
+
+# M4 Pod-to-Knuckle Bolts (Green) + M3 Sandwich Screws (Yellow)
+pod_bolts = cyl(2.0, 20.0, axis=y, at=[(272.6, 145.0, -90.0), (292.6, 145.0, -90.0)])
+  | mat("m4_green", color=(0.15, 0.85, 0.35), metallic=0.8, roughness=0.2)
+pod_screws_m3 = cyl(1.7, 30.0, axis=z, at=[
+    (262.0, 95.0, -125.0), (303.0, 95.0, -125.0), (262.0, 145.0, -125.0), (303.0, 145.0, -125.0)
+  ])
+  | mat("m3_yellow", color=(0.95, 0.88, 0.15), metallic=0.8, roughness=0.2)

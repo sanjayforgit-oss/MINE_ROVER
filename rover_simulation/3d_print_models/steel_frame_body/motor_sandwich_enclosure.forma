@@ -1,0 +1,49 @@
+units("mm")
+
+# =========================================================================
+# M.I.N.E.R.S. 3D-Printable Two-Piece Clamshell ("Sandwich") Motor Pod
+# Sized cleanly to REES52 12V 150RPM Centre-Shaft DC Geared Motor:
+#   - Gearbox Dia: 37.0 mm (27 mm long) -> 37.6 mm ID pocket
+#   - Motor Body Dia: 32.0 mm (48 mm long) -> 32.6 mm ID pocket
+#   - Total Body Length: 75.0 mm (excluding 6mm shaft)
+#   - Center Shaft Exit: 6.0 mm shaft -> 9.0 mm front nose exit + bearing seat
+# Split horizontally at Z=0 into Lower Cradle & Upper Screw-On Lid (4x M3)
+# =========================================================================
+
+# Bottom Half Clamshell Cradle (Z <= 0, sits from Z=-24 to Z=0)
+# Outer housing block (84 x 48 x 24 mm) with 4x side screw ears, hollowed for 37mm gearbox + 32mm motor
+lower_cradle = box(84.0, 48.0, 24.0, at=(0, 0, -12.0))
+  # Add 4 side M3 clamping flange ears
+  | add(box(66.0, 62.0, 10.0, at=(0, 0, -5.0)))
+  # Cut 37.6mm dia Gearbox Pocket (front section: X=+10 to +38)
+  | cut(cyl(18.8, 30.0, axis=x, at=(24.0, 0, 0)))
+  # Cut 32.6mm dia Motor Body Pocket (rear section: X=-38 to +12)
+  | cut(cyl(16.3, 52.0, axis=x, at=(-13.0, 0, 0)))
+  # Cut 9.0mm Center Shaft Front Exit Hole (so ONLY the 6mm shaft protrudes outside!)
+  | cut(cyl(4.5, 20.0, axis=x, at=(41.0, 0, 0)))
+  # Cut rear wire exit grommet (10mm)
+  | cut(cyl(5.0, 14.0, axis=x, at=(-40.0, 0, 0)))
+  # Cut 4x M3 Screw Clearance Holes (dia 3.4mm) in the side flange ears
+  | cut(cyl(1.7, 30.0, axis=z, at=[(24.0, 26.0, 0), (24.0, -26.0, 0), (-24.0, 26.0, 0), (-24.0, -26.0, 0)]))
+  | mat("petg_lower", color=(0.18, 0.48, 0.82), metallic=0.1, roughness=0.45)
+
+# Top Half Clamshell Lid (offset +28mm upward in Z for clear exploded 3D preview; Z=28..52)
+# Bolts onto lower cradle with 4x M3x25mm screws; has top 20x20mm rod/knuckle mounting saddle
+upper_lid = box(84.0, 48.0, 24.0, at=(0, 0, 12.0))
+  | add(box(66.0, 62.0, 10.0, at=(0, 0, 5.0)))
+  # Top mounting boss with 2x M4 bolt holes to clamp onto the L-knuckle / bogie arm
+  | add(box(32.0, 32.0, 6.0, at=(0, 0, 27.0)))
+  | cut(cyl(18.8, 30.0, axis=x, at=(24.0, 0, 0)))
+  | cut(cyl(16.3, 52.0, axis=x, at=(-13.0, 0, 0)))
+  | cut(cyl(4.5, 20.0, axis=x, at=(41.0, 0, 0)))
+  | cut(cyl(5.0, 14.0, axis=x, at=(-40.0, 0, 0)))
+  | cut(cyl(1.7, 30.0, axis=z, at=[(24.0, 26.0, 0), (24.0, -26.0, 0), (-24.0, 26.0, 0), (-24.0, -26.0, 0)]))
+  | cut(cyl(2.1, 16.0, axis=z, at=[(10.0, 0, 27.0), (-10.0, 0, 27.0)]))
+  | move(0, 0, 22.0)
+  | mat("petg_lid", color=(0.25, 0.72, 0.92), metallic=0.1, roughness=0.40)
+
+# Reference REES52 12V 150RPM Motor inside (37mm gearbox + 32mm motor + 6mm center shaft)
+rees52_ref = cyl(18.5, 27.0, axis=x, at=(24.5, 0, 10.0))
+  | add(cyl(16.0, 48.0, axis=x, at=(-13.0, 0, 10.0)))
+  | add(cyl(3.0, 30.0, axis=x, at=(52.0, 0, 10.0)))
+  | mat("rees52_motor", color=(0.22, 0.24, 0.28), metallic=0.85, roughness=0.30)

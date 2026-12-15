@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>M.I.N.E.R.S. - Entire 13x13mm Rocker-Bogie + Front (7.5°) vs Rear (12.8°) Saddles</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #0b1120; color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden; user-select: none;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    #header {
+      position: absolute; top: 14px; left: 14px; z-index: 100;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px);
+      padding: 13px 18px; border-radius: 10px; border: 1px solid #334155; max-width: 420px;
+    }
+    h2 { margin: 0 0 6px 0; font-size: 16px; color: #38bdf8; }
+    p { margin: 3px 0; font-size: 12px; color: #94a3b8; line-height: 1.4; }
+    #mode-bar { display: flex; gap: 8px; margin-top: 10px; }
+    .mode-btn {
+      flex: 1; padding: 8px 10px; border-radius: 7px; font-size: 12px; font-weight: 700;
+      cursor: pointer; border: 1px solid #475569; background: #1e293b; color: #cbd5e1;
+    }
+    .mode-btn.active {
+      background: #0284c7; color: #ffffff; border-color: #38bdf8;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+    }
+    #legend {
+      position: absolute; top: 14px; right: 14px; z-index: 100;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px);
+      padding: 13px 16px; border-radius: 10px; border: 1px solid #334155; width: 320px;
+    }
+    .panel-title {
+      font-size: 11px; font-weight: 700; color: #cbd5e1; text-transform: uppercase;
+      letter-spacing: 0.8px; border-bottom: 1px solid #334155; padding-bottom: 6px; margin-bottom: 8px;
+    }
+    .item { font-size: 11.5px; margin-bottom: 5px; color: #cbd5e1; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    #controls {
+      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 100;
+      background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(8px);
+      padding: 11px 18px; border-radius: 12px; border: 1px solid #38bdf8;
+      display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+      flex-wrap: wrap; justify-content: center;
+    }
+    .ctrl-group { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #cbd5e1; }
+    .btn {
+      background: #0284c7; color: white; border: none; padding: 7px 12px;
+      border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: #0369a1; }
+    .btn-outline { background: transparent; border: 1px solid #475569; color: #cbd5e1; }
+    .btn-outline:hover { background: #1e293b; }
+    input[type=range] { width: 150px; accent-color: #fde047; cursor: pointer; }
+    .val { font-family: monospace; font-size: 12.5px; color: #fde047; width: 40px; font-weight: 700; }
+    #hint {
+      position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%);
+      font-size: 11px; color: #64748b; pointer-events: none; z-index: 90;
+    }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <h2>13×13mm Rocker-Bogie &amp; Slope-Matched Saddles</h2>
+    <p><b>Front Saddle (Cyan, 7.5°)</b> fits the gentler front rocker slope; <b>Rear Saddle (Amber, 12.8°)</b> fits the steeper rear bogie slope — keeping all 4 <b>MG996R</b> servos &amp; <b>Reinforced C-Knuckles</b> 100% plumb vertical.</p>
+    <div id="mode-bar">
+      <button id="btn-mode-rover" class="mode-btn active" onclick="setMode('rover')">1. Entire Rocker-Bogie System</button>
+      <button id="btn-mode-compare" class="mode-btn" onclick="setMode('compare')">2. Front (7.5°) vs Rear (12.8°)</button>
+    </div>
+  </div>
+
+  <div id="legend">
+    <div class="panel-title">13×13mm Hardware &amp; Color Key</div>
+    <div class="item"><span class="dot" style="background:#94a3b8; border-radius:2px;"></span><b>13×13mm Steel Frame, Rockers &amp; Bogies</b></div>
+    <div class="item"><span class="dot" style="background:#38bdf8; border-radius:2px;"></span><b>Front Servo Saddle (7.5° slope, ×2)</b></div>
+    <div class="item"><span class="dot" style="background:#f59e0b; border-radius:2px;"></span><b>Rear Servo Saddle (12.8° slope, ×2)</b></div>
+    <div class="item"><span class="dot" style="background:#2563eb; border-radius:2px;"></span><b>Reinforced C-Knuckles (×4) + Mid Plates (×2)</b></div>
+    <div class="item"><span class="dot" style="background:#eab308;"></span><b>KFL08 Pivot Bearings + 608ZZ Kingpins</b></div>
+    <div class="item"><span class="dot" style="background:#22c55e;"></span><b>4× MG996R Offset-Shaft Servos</b></div>
+    <div class="item"><span class="dot" style="background:#fb923c;"></span><b>6× 150mm Wheels + 12V 150RPM Motors</b></div>
+  </div>
+
+  <div id="hint">Left-drag: Rotate 3D | Right-drag (or Shift+drag): Pan | Scroll: Zoom</div>
+
+  <div id="controls">
+    <button class="btn" onclick="setExp(0)">Assemble (0%)</button>
+    <input type="range" id="explodeSlider" min="0" max="100" value="0" step="1">
+    <span id="exp-disp" class="val">0%</span>
+    <button class="btn" onclick="setExp(100)">Explode (100%)</button>
+    <div class="ctrl-group">
+      <span>4WS Steer:</span>
+      <input type="range" id="steerSlider" min="-40" max="40" value="0" step="1">
+      <span id="steer-disp" class="val">0°</span>
+    </div>
+    <button class="btn btn-outline" onclick="toggleLabels()">Toggle Labels</button>
+    <button class="btn btn-outline" onclick="resetView()">Reset View</button>
+  </div>
+
+  <canvas id="scene"></canvas>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+    function resize() {
+      DPR = window.devicePixelRatio || 1;
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * DPR; canvas.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    let activeMode = 'rover';
+    const cam = { yaw: 0.72, pitch: 0.30, dist: 1050, target: [0, -25, 0] };
+    function resetView() {
+      if (activeMode === 'rover') {
+        cam.yaw = 0.72; cam.pitch = 0.30; cam.dist = 1050; cam.target = [0, -25, 0];
+      } else {
+        cam.yaw = 0.08; cam.pitch = 0.14; cam.dist = 360; cam.target = [0, 0, 0];
+      }
+    }
+
+    let dragMode = null, lastX = 0, lastY = 0;
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('mousedown', e => {
+      dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { dragMode = null; });
+    window.addEventListener('mousemove', e => {
+      if (!dragMode) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      if (dragMode === 'orbit') {
+        cam.yaw -= dx * 0.008;
+        cam.pitch = Math.max(-1.45, Math.min(1.45, cam.pitch + dy * 0.008));
+      } else {
+        const scale = cam.dist * 0.0014;
+        const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+        cam.target[0] -= (cy * dx) * scale;
+        cam.target[2] += (sy * dx) * scale;
+        cam.target[1] += dy * scale;
+      }
+    });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      cam.dist = Math.max(150, Math.min(2600, cam.dist * (1 + e.deltaY * 0.001)));
+    }, { passive: false });
+
+    const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; };
+
+    const light1 = norm([0.5, 0.85, 0.65]);
+    const light2 = norm([-0.6, -0.3, -0.5]);
+    function shadeColor(rgb, n, alpha = 1) {
+      const d1 = Math.max(0, dot(n, light1));
+      const d2 = Math.max(0, dot(n, light2));
+      const f = Math.min(1.18, 0.34 + 0.68 * d1 + 0.22 * d2);
+      const r = Math.min(255, Math.round(rgb[0] * f));
+      const g = Math.min(255, Math.round(rgb[1] * f));
+      const b = Math.min(255, Math.round(rgb[2] * f));
+      return alpha < 1 ? `rgba(${r},${g},${b},${alpha})` : `rgb(${r},${g},${b})`;
+    }
+
+    function makeBox(cx, cy, cz, sx, sy, sz, color, alpha = 1, stroke = 'rgba(15,23,42,0.40)') {
+      const hx = sx/2, hy = sy/2, hz = sz/2;
+      const v = [
+        [cx-hx, cy-hy, cz-hz], [cx+hx, cy-hy, cz-hz], [cx+hx, cy+hy, cz-hz], [cx-hx, cy+hy, cz-hz],
+        [cx-hx, cy-hy, cz+hz], [cx+hx, cy-hy, cz+hz], [cx+hx, cy+hy, cz+hz], [cx-hx, cy+hy, cz+hz]
+      ];
+      const idx = [[0,3,2,1], [4,5,6,7], [0,1,5,4], [2,3,7,6], [0,4,7,3], [1,2,6,5]];
+      return idx.map(q => ({ verts: q.map(i => v[i]), color, alpha, stroke }));
+    }
+
+    function makeBeam(p1, p2, w, color, alpha = 1, stroke = 'rgba(15,23,42,0.45)') {
+      const dir = sub(p2, p1), len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+      const u = [dir[0]/len, dir[1]/len, dir[2]/len];
+      const up = Math.abs(u[1]) < 0.9 ? [0,1,0] : [1,0,0];
+      const side = norm(cross(u, up)), perp = norm(cross(side, u)), hw = w / 2;
+      const ring = p => [
+        [p[0]-side[0]*hw-perp[0]*hw, p[1]-side[1]*hw-perp[1]*hw, p[2]-side[2]*hw-perp[2]*hw],
+        [p[0]+side[0]*hw-perp[0]*hw, p[1]+side[1]*hw-perp[1]*hw, p[2]+side[2]*hw-perp[2]*hw],
+        [p[0]+side[0]*hw+perp[0]*hw, p[1]+side[1]*hw+perp[1]*hw, p[2]+side[2]*hw+perp[2]*hw],
+        [p[0]-side[0]*hw+perp[0]*hw, p[1]-side[1]*hw+perp[1]*hw, p[2]-side[2]*hw+perp[2]*hw]
+      ];
+      const r1 = ring(p1), r2 = ring(p2), faces = [];
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        faces.push({ verts: [r1[i], r1[j], r2[j], r2[i]], color, alpha, stroke });
+      }
+      faces.push({ verts: [r1[3], r1[2], r1[1], r1[0]], color, alpha, stroke });
+      faces.push({ verts: r2, color, alpha, stroke });
+      return faces;
+    }
+
+    function makeCylinder(cx, cy, cz, r, len, segs, axis, color, alpha = 1, stroke = 'rgba(15,23,42,0.35)') {
+      const faces = [], h = len / 2, ringA = [], ringB = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const c = Math.cos(a) * r, s = Math.sin(a) * r;
+        if (axis === 'y') { ringA.push([cx+c, cy-h, cz+s]); ringB.push([cx+c, cy+h, cz+s]); }
+        else { ringA.push([cx+c, cy+s, cz-h]); ringB.push([cx+c, cy+s, cz+h]); }
+      }
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % segs;
+        faces.push({ verts: [ringA[i], ringA[j], ringB[j], ringB[i]], color, alpha, stroke });
+      }
+      faces.push({ verts: [...ringA].reverse(), color, alpha, stroke });
+      faces.push({ verts: [...ringB], color, alpha, stroke });
+      return faces;
+    }
+
+    function rotY(p, ang) {
+      const c = Math.cos(ang), s = Math.sin(ang);
+      return [p[0]*c + p[2]*s, p[1], -p[0]*s + p[2]*c];
+    }
+
+    // =========================================================================
+    // MODEL 1: ENTIRE 13x13mm ROCKER-BOGIE SYSTEM
+    // =========================================================================
+    const roverParts = [];
+    function addRover(base, offset, steerPivot, steerSign, label, labelColor, faces) {
+      roverParts.push({ base, offset, steerPivot, steerSign, label, labelColor, faces });
+    }
+
+    // Central 13x13mm Steel Body Frame (440x250x80mm)
+    addRover([0, 35, 0], [0, 0, 0], null, 0, 'Body Frame (13x13 Steel)', '#94a3b8', (() => {
+      const f = [];
+      for (const y of [-40, 40]) {
+        f.push(...makeBox(0, y, -125, 440, 13, 13, [100, 116, 139], 0.45));
+        f.push(...makeBox(0, y,  125, 440, 13, 13, [100, 116, 139], 0.45));
+        f.push(...makeBox(-220, y, 0, 13, 13, 250, [100, 116, 139], 0.45));
+        f.push(...makeBox( 220, y, 0, 13, 13, 250, [100, 116, 139], 0.45));
+      }
+      for (const x of [-220, 220]) for (const z of [-125, 125]) {
+        f.push(...makeBox(x, 0, z, 13, 80, 13, [100, 116, 139], 0.45));
+      }
+      f.push(...makeBox(0, 40, 0, 13, 13, 250, [100, 116, 139], 0.55));
+      return f;
+    })());
+
+    // Top Differential Crossbar + KFL08 Pivot
+    addRover([0, 102, 0], [0, 90, 0], null, 0, 'Diff Crossbar + KFL08', '#fbbf24', [
+      ...makeBox(0, 12, 0, 13, 13, 320, [217, 119, 6]),
+      ...makeCylinder(0, -2, 0, 12, 8, 14, 'y', [234, 179, 8])
+    ]);
+
+    for (const side of [-1, 1]) {
+      const sName = side < 0 ? 'L' : 'R';
+      const zR = side * 165, zB = side * 202;
+
+      // Turnbuckle
+      addRover([0, 0, side * 155], [0, 60, side * 35], null, 0, '', '#60a5fa', [
+        ...makeBeam([0, 114, 0], [71, 135, 0], 8, [59, 130, 246])
+      ]);
+      // Rocker-to-Body KFL08 Bearing
+      addRover([71, 35, side * 145], [0, 0, side * 25], null, 0, '', '#fde047', [
+        ...makeCylinder(0, 0, 0, 12, 10, 14, 'z', [234, 179, 8])
+      ]);
+      // 13x13mm Rocker Arm (Apex (71,35) -> Front (282, 7) & Rear (-110, -27))
+      addRover([0, 0, zR], [0, 0, side * 50], null, 0, `${sName} Rocker (13x13)`, '#cbd5e1', [
+        ...makeBeam([71, 35, 0], [282, 7, 0], 13, [148, 163, 184]),
+        ...makeBeam([71, 35, 0], [-110, -27, 0], 13, [148, 163, 184]),
+        ...makeBeam([71, 35, 0], [71, 135, 0], 13, [148, 163, 184])
+      ]);
+      // Bogie-to-Rocker KFL08 Bearing
+      addRover([-110, -27, side * 184], [0, -10, side * 80], null, 0, '', '#fde047', [
+        ...makeCylinder(0, 0, 0, 11, 10, 14, 'z', [234, 179, 8])
+      ]);
+      // 13x13mm Bogie Arm (Apex (-110,-27) -> Mid (-4, -123) & Rear (-259, 7))
+      addRover([0, 0, zB], [0, -15, side * 105], null, 0, `${sName} Bogie (13x13)`, '#cbd5e1', [
+        ...makeBeam([-110, -27, 0], [-4, -123, 0], 13, [148, 163, 184]),
+        ...makeBeam([-110, -27, 0], [-259, 7, 0], 13, [148, 163, 184])
+      ]);
+
+      // Front (7.5 deg) & Rear (12.8 deg) Servo Saddles + Reinforced C-Knuckles
+      const corners = [
+        { tag: `${sName}F (7.5° UP)`,    x: 282, y: 7, z: zR, zExp: side * 50,  slopeY:  6.5, yMouth:  2, dir: 1,  col: [56, 189, 248], lblCol: '#38bdf8', sSign: 1 },
+        { tag: `${sName}R (12.8° DOWN)`, x: -259,y: 7, z: zB, zExp: side * 105, slopeY: -13.5, yMouth: -3, dir: -1, col: [245, 158, 11], lblCol: '#fbbf24', sSign: -1 }
+      ];
+      for (const c of corners) {
+        // Slope-matched Saddle Bracket
+        addRover([c.x, c.y, c.z], [c.dir * 35, 0, c.zExp], null, 0, c.tag, c.lblCol, [
+          ...makeBox(-c.dir * 10.35, 0, 0, 64, 44, 28, c.col, 0.90),
+          ...makeBeam([-c.dir * 75, c.slopeY, 0], [-c.dir * 30, c.yMouth, 0], 21.4, c.col, 0.92)
+        ]);
+        // MG996R Offset-Shaft Servo
+        addRover([c.x - c.dir * 10.35, c.y + 10, c.z], [c.dir * 35, 55, c.zExp], null, 0, '', '#4ade80', [
+          ...makeBox(0, 0, 0, 40.7, 42.9, 19.7, [22, 163, 74]),
+          ...makeCylinder(c.dir * 10.35, 24, 0, 3.2, 7, 12, 'y', [226, 232, 240])
+        ]);
+        // Reinforced C-Knuckle + Motor + 150mm Wheel (steers with 4WS!)
+        const piv = [c.x + c.dir * 35 * 0, c.y, c.z];
+        addRover([c.x, c.y, c.z], [c.dir * 35, -30, c.zExp + side * 35], piv, c.sSign, '', '#2563eb', [
+          ...makeCylinder(0, 36, 0, 14, 9, 14, 'y', [37, 99, 235]),
+          ...makeBox(0, 36, -side * 14, 32, 9, 36, [37, 99, 235]),
+          ...makeCylinder(0, -30, 0, 15, 12, 14, 'y', [37, 99, 235]),
+          ...makeBox(0, -30, -side * 15, 34, 12, 38, [37, 99, 235]),
+          ...makeBox(0, -31, -side * 29, 34, 146, 12, [29, 78, 216]),
+          ...makeBox(0, -125, -side * 21, 54, 60, 8, [59, 130, 246]),
+          ...makeCylinder(0, -125, -side * 48, 17, 52, 14, 'z', [71, 85, 105]),
+          ...makeCylinder(0, -125, side * 36, 75, 92, 18, 'z', [51, 65, 85], 0.55)
+        ]);
+      }
+
+      // Middle Bogie Fixed Wheel Mount
+      addRover([-4, -123, zB + side * 12], [0, -15, side * 145], null, 0, `${sName}M Wheel`, '#fb923c', [
+        ...makeBox(0, 0, 0, 48, 54, 6, [59, 130, 246]),
+        ...makeCylinder(0, 0, -side * 28, 17, 52, 14, 'z', [71, 85, 105]),
+        ...makeCylinder(0, 0, side * 46, 75, 92, 18, 'z', [51, 65, 85], 0.55)
+      ]);
+    }
+
+    // =========================================================================
+    // MODEL 2: SIDE-BY-SIDE COMPARISON — FRONT (7.5°) vs REAR (12.8°) SADDLE
+    // =========================================================================
+    const compareParts = [];
+    // Left: Front Saddle (7.5 deg, Cyan)
+    compareParts.push({
+      base: [-95, 0, 0], offset: [0, 0, 0], steerPivot: null, steerSign: 0,
+      label: 'FRONT Saddle (7.5° Socket)', labelColor: '#38bdf8',
+      faces: [
+        ...makeBox(-10.35, 0, 0, 64, 44, 28, [56, 189, 248], 0.88),
+        ...makeBeam([-78, 9.8, 0], [-30, 3.5, 0], 21.4, [56, 189, 248], 0.92),
+        ...makeBeam([-140, 18.0, 0], [-42, 5.1, 0], 13.0, [148, 163, 184], 0.95)
+      ]
+    });
+    // Right: Rear Saddle (12.8 deg DOWNWARD, Amber)
+    compareParts.push({
+      base: [95, 0, 0], offset: [0, 0, 0], steerPivot: null, steerSign: 0,
+      label: 'REAR Saddle (12.8° DOWN Socket)', labelColor: '#fbbf24',
+      faces: [
+        ...makeBox(-10.35, 0, 0, 64, 44, 28, [245, 158, 11], 0.88),
+        ...makeBeam([-78, -17.5, 0], [-30, -6.6, 0], 21.4, [245, 158, 11], 0.92),
+        ...makeBeam([-140, -31.6, 0], [-42, -9.3, 0], 13.0, [148, 163, 184], 0.95)
+      ]
+    });
+
+    let targetExp = 0, currentExp = 0, steerDeg = 0, showLabels = true;
+    const expSlider = document.getElementById('explodeSlider');
+    const expDisp = document.getElementById('exp-disp');
+    const steerSlider = document.getElementById('steerSlider');
+    const steerDisp = document.getElementById('steer-disp');
+    expSlider.addEventListener('input', e => { targetExp = parseFloat(e.target.value) / 100; });
+    steerSlider.addEventListener('input', e => { steerDeg = parseFloat(e.target.value); steerDisp.textContent = `${steerDeg}°`; });
+    function setExp(v) { targetExp = v / 100; expSlider.value = v; }
+    function toggleLabels() { showLabels = !showLabels; }
+    function setMode(m) {
+      activeMode = m;
+      document.getElementById('btn-mode-rover').classList.toggle('active', m === 'rover');
+      document.getElementById('btn-mode-compare').classList.toggle('active', m === 'compare');
+      resetView();
+    }
+
+    function project(p) {
+      const x = p[0] - cam.target[0], y = p[1] - cam.target[1], z = p[2] - cam.target[2];
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+      const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+      const cz = cam.dist - z2;
+      if (cz < 15) return null;
+      const fov = Math.min(W, H) * 0.95;
+      return { sx: W / 2 + (x1 * fov) / cz, sy: H / 2 - (y2 * fov) / cz, z: cz };
+    }
+
+    function drawLine3D(p1, p2, color, width = 1.4, dashed = false) {
+      const a = project(p1), b = project(p2);
+      if (!a || !b) return;
+      ctx.save();
+      ctx.strokeStyle = color; ctx.lineWidth = width;
+      if (dashed) ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      currentExp += (targetExp - currentExp) * Math.min(1, dt * 8);
+      expDisp.textContent = `${Math.round(currentExp * 100)}%`;
+      const steerRad = (steerDeg * Math.PI) / 180;
+
+      ctx.fillStyle = '#0b1120';
+      ctx.fillRect(0, 0, W, H);
+
+      const gy = activeMode === 'rover' ? -205 : -65;
+      const gs = activeMode === 'rover' ? 500 : 250;
+      const step = activeMode === 'rover' ? 100 : 50;
+      for (let g = -gs; g <= gs; g += step) {
+        drawLine3D([g, gy, -gs], [g, gy, gs], g === 0 ? 'rgba(56,189,248,0.25)' : 'rgba(30,41,59,0.65)', 1);
+        drawLine3D([-gs, gy, g], [gs, gy, g], g === 0 ? 'rgba(56,189,248,0.25)' : 'rgba(30,41,59,0.65)', 1);
+      }
+
+      if (activeMode === 'compare') {
+        drawLine3D([-240, 0, 0], [180, 0, 0], '#fde047', 1.4, true);
+      }
+
+      const list = activeMode === 'rover' ? roverParts : compareParts;
+      const drawList = [], labelAnchors = [];
+
+      for (const part of list) {
+        const px = part.base[0] + part.offset[0] * currentExp;
+        const py = part.base[1] + part.offset[1] * currentExp;
+        const pz = part.base[2] + part.offset[2] * currentExp;
+
+        if (showLabels && part.label) {
+          const lp = project([px, py, pz]);
+          if (lp) labelAnchors.push({ text: part.label, color: part.labelColor, sx: lp.sx, sy: lp.sy });
+        }
+
+        for (const f of part.faces) {
+          const wVerts = f.verts.map(v => {
+            let p = v;
+            if (part.steerSign !== 0) p = rotY(p, steerRad * part.steerSign);
+            return [p[0] + px, p[1] + py, p[2] + pz];
+          });
+          const pVerts = [];
+          let valid = true, zSum = 0;
+          for (const wv of wVerts) {
+            const pv = project(wv);
+            if (!pv) { valid = false; break; }
+            pVerts.push(pv); zSum += pv.z;
+          }
+          if (!valid) continue;
+          const n = norm(cross(sub(wVerts[1], wVerts[0]), sub(wVerts[2], wVerts[0])));
+          drawList.push({ pVerts, zAvg: zSum / wVerts.length, fill: shadeColor(f.color, n, f.alpha), stroke: f.stroke });
+        }
+      }
+
+      drawList.sort((a, b) => b.zAvg - a.zAvg);
+      for (const poly of drawList) {
+        ctx.beginPath();
+        ctx.moveTo(poly.pVerts[0].sx, poly.pVerts[0].sy);
+        for (let i = 1; i < poly.pVerts.length; i++) ctx.lineTo(poly.pVerts[i].sx, poly.pVerts[i].sy);
+        ctx.closePath();
+        ctx.fillStyle = poly.fill; ctx.fill();
+        if (poly.stroke) { ctx.strokeStyle = poly.stroke; ctx.lineWidth = 0.7; ctx.stroke(); }
+      }
+
+      if (showLabels) {
+        ctx.font = '10.5px monospace';
+        ctx.textBaseline = 'middle';
+        for (const lbl of labelAnchors) {
+          const tw = ctx.measureText(lbl.text).width;
+          const bx = lbl.sx - (tw + 8) / 2, by = lbl.sy - 9;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+          ctx.strokeStyle = lbl.color; ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(bx, by, tw + 8, 18, 4) : ctx.rect(bx, by, tw + 8, 18);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillText(lbl.text, bx + 4, lbl.sy);
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

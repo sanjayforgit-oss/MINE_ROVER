@@ -1,0 +1,173 @@
+<?xml version="1.0"?>
+<robot name="miners_rover_13mm_final">
+  <link name="chassis">
+    <inertial><mass value="5.200"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/chassis.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/chassis.stl"/></geometry></collision>
+  </link>
+  <link name="diff_bar">
+    <inertial><mass value="0.350"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/diff_bar.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/diff_bar.stl"/></geometry></collision>
+  </link>
+  <link name="rocker_left">
+    <inertial><mass value="0.550"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/rocker_left.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/rocker_left.stl"/></geometry></collision>
+  </link>
+  <link name="rocker_right">
+    <inertial><mass value="0.550"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/rocker_right.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/rocker_right.stl"/></geometry></collision>
+  </link>
+  <link name="bogie_left">
+    <inertial><mass value="0.450"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/bogie_left.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/bogie_left.stl"/></geometry></collision>
+  </link>
+  <link name="bogie_right">
+    <inertial><mass value="0.450"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/bogie_right.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/bogie_right.stl"/></geometry></collision>
+  </link>
+  <link name="knuckle_lf">
+    <inertial><mass value="0.320"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/knuckle_lf.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/knuckle_lf.stl"/></geometry></collision>
+  </link>
+  <link name="knuckle_rf">
+    <inertial><mass value="0.320"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/knuckle_rf.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/knuckle_rf.stl"/></geometry></collision>
+  </link>
+  <link name="knuckle_lr">
+    <inertial><mass value="0.320"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/knuckle_lr.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/knuckle_lr.stl"/></geometry></collision>
+  </link>
+  <link name="knuckle_rr">
+    <inertial><mass value="0.320"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/knuckle_rr.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/knuckle_rr.stl"/></geometry></collision>
+  </link>
+  <link name="wheel_lf">
+    <inertial><mass value="0.280"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/wheel_lf.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/wheel_lf.stl"/></geometry></collision>
+  </link>
+  <link name="wheel_lm">
+    <inertial><mass value="0.280"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/wheel_lm.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/wheel_lm.stl"/></geometry></collision>
+  </link>
+  <link name="wheel_lr">
+    <inertial><mass value="0.280"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/wheel_lr.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/wheel_lr.stl"/></geometry></collision>
+  </link>
+  <link name="wheel_rf">
+    <inertial><mass value="0.280"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/wheel_rf.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/wheel_rf.stl"/></geometry></collision>
+  </link>
+  <link name="wheel_rm">
+    <inertial><mass value="0.280"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/wheel_rm.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/wheel_rm.stl"/></geometry></collision>
+  </link>
+  <link name="wheel_rr">
+    <inertial><mass value="0.280"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="meshes/wheel_rr.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/wheel_rr.stl"/></geometry></collision>
+  </link>
+  <joint name="diff_center_pivot" type="revolute">
+    <parent link="chassis"/><child link="diff_bar"/>
+    <origin xyz="0.0000 0.0000 0.0950" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.6" upper="0.6" effort="20" velocity="3.0"/>
+  </joint>
+  <joint name="rocker_left_pivot" type="revolute">
+    <parent link="chassis"/><child link="rocker_left"/>
+    <origin xyz="0.0710 0.1650 0.0000" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.78" upper="0.78" effort="50" velocity="5.0"/>
+  </joint>
+  <joint name="rocker_right_pivot" type="revolute">
+    <parent link="chassis"/><child link="rocker_right"/>
+    <origin xyz="0.0710 -0.1650 0.0000" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.78" upper="0.78" effort="50" velocity="5.0"/>
+  </joint>
+  <joint name="bogie_left_pivot" type="revolute">
+    <parent link="rocker_left"/><child link="bogie_left"/>
+    <origin xyz="-0.1810 0.0370 -0.0620" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.78" upper="0.78" effort="50" velocity="5.0"/>
+  </joint>
+  <joint name="bogie_right_pivot" type="revolute">
+    <parent link="rocker_right"/><child link="bogie_right"/>
+    <origin xyz="-0.1810 -0.0370 -0.0620" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.78" upper="0.78" effort="50" velocity="5.0"/>
+  </joint>
+  <joint name="steer_lf" type="revolute">
+    <parent link="rocker_left"/><child link="knuckle_lf"/>
+    <origin xyz="0.2110 0.0000 -0.0280" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.78" upper="0.78" effort="1.08" velocity="6.16"/>
+  </joint>
+  <joint name="steer_rf" type="revolute">
+    <parent link="rocker_right"/><child link="knuckle_rf"/>
+    <origin xyz="0.2110 0.0000 -0.0280" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.78" upper="0.78" effort="1.08" velocity="6.16"/>
+  </joint>
+  <joint name="steer_lr" type="revolute">
+    <parent link="bogie_left"/><child link="knuckle_lr"/>
+    <origin xyz="-0.1490 0.0000 0.0340" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.78" upper="0.78" effort="1.08" velocity="6.16"/>
+  </joint>
+  <joint name="steer_rr" type="revolute">
+    <parent link="bogie_right"/><child link="knuckle_rr"/>
+    <origin xyz="-0.1490 0.0000 0.0340" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.78" upper="0.78" effort="1.08" velocity="6.16"/>
+  </joint>
+  <joint name="wheel_lf_drive" type="continuous">
+    <parent link="knuckle_lf"/><child link="wheel_lf"/>
+    <origin xyz="0.0000 0.0620 -0.1250" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="2.75" velocity="15.71"/>
+  </joint>
+  <joint name="wheel_rf_drive" type="continuous">
+    <parent link="knuckle_rf"/><child link="wheel_rf"/>
+    <origin xyz="0.0000 -0.0620 -0.1250" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="2.75" velocity="15.71"/>
+  </joint>
+  <joint name="wheel_lr_drive" type="continuous">
+    <parent link="knuckle_lr"/><child link="wheel_lr"/>
+    <origin xyz="0.0000 0.0620 -0.1250" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="2.75" velocity="15.71"/>
+  </joint>
+  <joint name="wheel_rr_drive" type="continuous">
+    <parent link="knuckle_rr"/><child link="wheel_rr"/>
+    <origin xyz="0.0000 -0.0620 -0.1250" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="2.75" velocity="15.71"/>
+  </joint>
+  <joint name="wheel_lm_drive" type="continuous">
+    <parent link="bogie_left"/><child link="wheel_lm"/>
+    <origin xyz="0.1060 0.0620 -0.0960" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="2.75" velocity="15.71"/>
+  </joint>
+  <joint name="wheel_rm_drive" type="continuous">
+    <parent link="bogie_right"/><child link="wheel_rm"/>
+    <origin xyz="0.1060 -0.0620 -0.0960" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="2.75" velocity="15.71"/>
+  </joint>
+</robot>
